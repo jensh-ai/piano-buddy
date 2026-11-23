@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
-    "convex-test": "^0.0.72",
+    "convex-test": "^0.0.73",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
