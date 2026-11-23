@@ -27,6 +27,7 @@ export function SettingsMenu(p: {
   micStatus: MicStatus
   levelRef: React.RefObject<number>
   onToggleMic: () => void
+  onRecalibrateMic?: () => void
   metronome: boolean
   onMetronome: (v: boolean) => void
   showNames: boolean
@@ -115,6 +116,11 @@ export function SettingsMenu(p: {
               </span>
             </span>
           </Toggle>
+          {p.micStatus === 'listening' && p.onRecalibrateMic && (
+            <button type="button" className="menu-item" onClick={p.onRecalibrateMic}>
+              {t.practice.mic.recalibrate}
+            </button>
+          )}
         </div>
       </div>
 

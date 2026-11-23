@@ -247,6 +247,19 @@
   font-size: 14px;
   color: #5b4a3f;
 }
+.toast-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  margin-top: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--card);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
 
 /* ---------- Über-Fenster ---------- */
 

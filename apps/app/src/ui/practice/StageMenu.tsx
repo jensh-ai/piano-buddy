@@ -78,7 +78,7 @@ export function StageMenu({
       trigger={
         <>
           <span className={`hand-dots hand-${stage}`} aria-hidden="true" />
-          <span>{t.stage[stage]}</span>
+          <span>{versions ? `${t.pieces.versions[versions.current]} · ${t.stage[stage]}` : t.stage[stage]}</span>
           {b?.stars ? <Stars n={b.stars} earnedOnly className="chip-stars" /> : null}
           <span className="chip-chev" aria-hidden="true">
             ›

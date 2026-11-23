@@ -26,7 +26,7 @@ const HOLD_MIN_QUARTERS = 2
 const HOLD_MAX_MS = 1500
 
 /** Halbtonabstände der Teiltöne 2 bis 10 über dem Grundton */
-const OVERTONE_STEPS = [12, 19, 24, 28, 31, 34, 36, 38, 40]
+export const OVERTONE_STEPS = [12, 19, 24, 28, 31, 34, 36, 38, 40]
 
 export interface Feedback {
   midi: number
@@ -95,13 +95,13 @@ export interface PassResult {
    * Takt. Solche Durchgänge zählen nicht für Sterne, Bestwert und Plan, denn das Stück wurde
    * nicht von vorn gespielt.
    */
-  from?: { beat: number; bar: number }
+  from?: { beat: number; bar: number; toBar?: number }
   /** Schritte (Warten) bzw. Töne (Mitspielen), bei denen die leuchtende Taste zu sehen war */
   hinted?: number
 }
 
 /** Liegt m auf einem Oberton eines anderen Tons desselben Schritts (Oktave, Duodezime, Doppeloktave)? */
-const masked = (notes: ReadonlySet<number>, m: number) => [12, 19, 24].some((d) => notes.has(m - d))
+export const masked = (notes: ReadonlySet<number>, m: number) => [12, 19, 24].some((d) => notes.has(m - d))
 
 export class WaitSession {
   readonly steps: Step[]
@@ -137,6 +137,9 @@ export class WaitSession {
   /** Gespult: Der Durchgang beginnt an diesem Schritt bzw. Schlag (0: von vorn) */
   fromIndex = 0
   fromBeat = 0
+  /** Begrenzte Schleife (z. B. ein Takt): endet an diesem Schritt-Index (exklusiv) */
+  toIndex: number
+  toBeat: number | null = null
 
   constructor(
     readonly lesson: Lesson,
@@ -145,6 +148,7 @@ export class WaitSession {
     opts: WaitOptions = {},
   ) {
     this.steps = toSteps(notesForStage(lesson, stage))
+    this.toIndex = this.steps.length
     this.carryMs = opts.carryMs ?? CARRY_MS
     this.wrongDelayMs = opts.wrongDelayMs ?? WRONG_DELAY_MS
     this.strayDelay = opts.strayDelay ?? false
@@ -179,7 +183,7 @@ export class WaitSession {
   }
 
   get step(): Step | undefined {
-    return this.steps[this.index]
+    return this.index < this.toIndex ? this.steps[this.index] : undefined
   }
 
   get expected(): ReadonlySet<number> {
@@ -234,7 +238,7 @@ export class WaitSession {
 
   /** Töne des nächsten Schritts (können vor dem Weiterspringen ankommen) */
   private get upcoming(): ReadonlySet<number> {
-    return new Set(this.steps[this.index + 1]?.notes.map((n) => n.midi) ?? [])
+    return new Set(this.index + 1 < this.toIndex ? (this.steps[this.index + 1]?.notes.map((n) => n.midi) ?? []) : [])
   }
 
   private wrong(r: NoteOn & { used: boolean; repeat?: boolean }, nowMs: number) {
@@ -242,6 +246,11 @@ export class WaitSession {
     // Nachgefasst und nicht gebraucht: mit repeatOk kein Fehler
     if (r.repeat && this.repeatOk) {
       this.judge(r, 'ignored', nowMs)
+      return
+    }
+    // Verzögert geprüfter Mikrofon-Ton (z. B. zunächst für upcoming gepuffert): Oberton verzeihen
+    if (capsOf(r.source).overtones && this.isOvertone(r.midi)) {
+      this.judge(r, 'overtone', nowMs)
       return
     }
     // Schonfrist: auch ein Ton, der vor dem Start kam und erst jetzt (verzögert) gewertet wird
@@ -328,12 +337,15 @@ export class WaitSession {
     const step = this.step
     if (!step) return null
     const unit = this.lesson.beatUnit ?? 4
+    const next = this.index + 1 < this.toIndex ? this.steps[this.index + 1] : undefined
+    const gap = next ? next.start - step.start : Infinity
+    if ((gap * 4) / unit < HOLD_MIN_QUARTERS) return null
     const long = step.notes.filter(
       // Halten nur, wo die Quelle das Loslassen meldet (nicht das Mikrofon)
       (n) => (n.dur * 4) / unit >= HOLD_MIN_QUARTERS && this.struckBy.has(n.midi) && capsOf(this.struckBy.get(n.midi)!).noteOff,
     )
     if (!long.length) return null
-    const beats = Math.max(...long.map((n) => n.dur))
+    const beats = Math.min(Math.max(...long.map((n) => n.dur)), gap)
     const ms = Math.min(HOLD_MAX_MS, ((beats * 60) / this.lesson.bpm) * 1000 * HOLD_SHARE)
     return { midis: new Set(long.map((n) => n.midi)), start: nowMs, until: nowMs + ms, beats }
   }
@@ -345,9 +357,13 @@ export class WaitSession {
     this.struck = new Set()
     this.struckBy = new Map()
     this.stepStartedAt = nowMs
-    if (this.index < this.steps.length) return false
+    if (this.index < this.toIndex) return false
     // Was jetzt noch offen ist, gehört zu keinem Schritt mehr und ändert das Ergebnis nicht
     this.drain(nowMs)
+    const toBar =
+      this.toBeat !== null && this.toIndex > this.fromIndex
+        ? barOf(this.lesson, this.steps[this.toIndex - 1].start)
+        : undefined
     this.onPass({
       clean: this.wrongCount === 0,
       wrong: this.wrongCount,
@@ -355,17 +371,19 @@ export class WaitSession {
       unverified: this.unverified,
       short: this.shortCount,
       source: Object.entries(this.sourceHits).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'touch',
-      percent: percentOf(this.steps.length - this.fromIndex, this.missedSteps.size),
+      percent: percentOf(this.toIndex - this.fromIndex, this.missedSteps.size),
       hinted: this.hintedSteps.size,
       missedBars: [...new Set([...this.missedSteps].map((i) => barOf(this.lesson, this.steps[i].start)))].sort((a, b) => a - b),
-      ...(this.partial ? { from: { beat: this.fromBeat, bar: barOf(this.lesson, this.fromBeat) } } : {}),
+      ...(this.partial
+        ? { from: { beat: this.fromBeat, bar: barOf(this.lesson, this.fromBeat), ...(toBar !== undefined ? { toBar } : {}) } }
+        : {}),
     })
     return true
   }
 
-  /** Beginnt der Durchgang mittendrin (gespult)? */
+  /** Beginnt der Durchgang mittendrin (gespult) oder endet früher (Schleife)? */
   get partial() {
-    return this.fromIndex > 0
+    return this.fromIndex > 0 || this.toIndex < this.steps.length
   }
 
   /**
@@ -382,9 +400,23 @@ export class WaitSession {
     this.fromBeat = this.steps[i].start
   }
 
-  /** Nochmal wie zuletzt: ab der gespulten Stelle, sonst von vorn */
+  /** Takt-Schleife: übt genau den Bereich `[fromBeat, toBeat)` */
+  loopRange(fromBeat: number, toBeat: number) {
+    this.restart()
+    const i = this.steps.findIndex((st) => st.start >= fromBeat - 1e-6)
+    const from = Math.max(0, i)
+    const end = this.steps.findIndex((st) => st.start >= toBeat - 1e-6)
+    this.fromIndex = from
+    this.index = from
+    this.fromBeat = this.steps[from]?.start ?? 0
+    this.toIndex = end > from ? end : this.steps.length
+    this.toBeat = toBeat
+  }
+
+  /** Nochmal wie zuletzt: ab der gespulten Stelle bzw. in derselben Schleife, sonst von vorn */
   again() {
-    if (this.partial) this.seek(this.fromBeat)
+    if (this.toBeat !== null) this.loopRange(this.fromBeat, this.toBeat)
+    else if (this.partial) this.seek(this.fromBeat)
     else this.restart()
   }
 
@@ -397,6 +429,8 @@ export class WaitSession {
     this.index = 0
     this.fromIndex = 0
     this.fromBeat = 0
+    this.toIndex = this.steps.length
+    this.toBeat = null
     this.struck = new Set()
     this.lastStruck = new Set()
     this.wrongCount = 0
@@ -412,6 +446,6 @@ export class WaitSession {
   }
 
   get finished() {
-    return this.index >= this.steps.length
+    return this.index >= this.toIndex
   }
 }

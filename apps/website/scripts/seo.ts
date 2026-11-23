@@ -90,14 +90,15 @@ function llmsTxt() {
 Key facts:
 
 - Web app (PWA) at ${SITE.url}, in English and German. Runs in Safari on iPhone and iPad and in any current browser on Mac and PC; add to home screen for offline use.
-- Method: every piece in three stages, left hand, right hand, then both. Wait mode: the music waits for the right key. Falling notes with note names and fingering, both can be hidden. Alternatively a sheet-music view (grand staff, same wait mode, cursor jumps on the right key, keyboard below optional).
-- Progress metric: clean passes, not minutes. A stage is learned after three clean passes (based on Duke, Simmons & Cash 2009: the share of correct attempts predicted next-day performance, practice time did not).
-- Input: microphone (any piano, expected-note detection with overtone checks), MIDI over USB or Bluetooth in Chrome/Edge, computer keyboard by finger (left A S D F G, right H J K L ;), or on-screen keys.
+- Method: every piece in three stages, left hand, right hand, then both. Wait mode waits for the right key; play-along mode runs at 60%, 80%, or 100% tempo with a one-bar count-in and metronome, scoring onset timing and hold length. Falling notes with note names and fingering, both can be hidden. Alternatively a sheet-music view (grand staff) or both stacked above a fixed keyboard with configurable key help (right away, when stuck, or off).
+- Built-in path: 16 public-domain pieces in graduated easy, medium, and original versions where each step adds at most one new element, plus a generated "Party pianist" chord accompaniment path and private on-device MIDI file import with automatic hand splitting and section learning paths.
+- Progress metric: clean passes, not minutes. A stage is learned after three clean passes (based on Duke, Simmons & Cash 2009: the share of correct attempts predicted next-day performance, practice time did not). Consolidated after a clean first try on a later day, with spaced reviews at 1, 3, 7, and 21 days.
+- Input: microphone (any piano, expected-note detection with overtone checks), MIDI over USB or Bluetooth in Chrome/Edge (or the native iOS app), computer keyboard by finger (left A S D F G, right H J K L ;), or on-screen keys.
 - Known limit: with the microphone, notes an octave above the left hand cannot be verified; the app marks them as unverified. MIDI is exact.
 - Microphone calibration (optional, about a minute per hand): the user strikes each key twice; the app stores a per-note overtone profile on the device and uses it to recognise notes that the generic rules miss (e.g. weak fundamentals through phone microphones or digital-piano speakers).
 - Free, no account, no ads, no subscription. The source code is public for reference (all rights reserved, not open source): ${SITE.source}
-- Sync without accounts: per-device secret key, further devices pair with an 8-character code. Stored: passes only (piece, stage, clean, wrong notes, duration). No audio is recorded or uploaded.
-- Not yet available: importing your own MIDI files (planned next), an iOS app with Bluetooth MIDI (in development), a tempo mode with metronome (planned).
+- Sync without accounts: per-device secret key, further devices pair with an 8-character code. Stored: passes only (piece, stage, clean, wrong notes, timing, duration). Microphone audio is analysed locally and only uploaded if you opt in to diagnostic reports or calibration measurements.
+- Coming soon: native iOS and Android apps with Bluetooth MIDI (waitlist on the home page).
 - Built by ${SITE.author.name} (${SITE.author.url}), ${SITE.studio.name} (${SITE.studio.url}), Germany.
 
 ## Learning path

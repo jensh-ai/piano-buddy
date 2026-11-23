@@ -403,9 +403,9 @@ export function PianoRoll({
         if (y > laneBottom) continue
         g.fillStyle = C.barLine
         g.fillRect(0, Math.round(y), W, 1)
-        // Spulen: Taktnummer links über dem Strich, damit man weiß, wo man landet
-        if (v.barLabels && v.barLabels.alpha > 0 && b >= 0) {
-          g.globalAlpha = v.barLabels.alpha
+        // Spulen: Taktnummer links über dem Strich, im Ruhezustand dezent sichtbar und beim Spulen kräftig
+        if (v.barLabels && b >= 0) {
+          g.globalAlpha = Math.max(0.28, v.barLabels.alpha)
           g.fillStyle = paper ? '#5c4d42' : '#c9bba6'
           g.font = `600 12px "Geist Mono", ui-monospace, monospace`
           g.textAlign = 'left'

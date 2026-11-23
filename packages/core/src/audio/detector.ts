@@ -160,18 +160,19 @@ export const A = (f: Frame, midi: number, h: number) => f.amp[(midi - MIN_MIDI) 
 export const S = (f: Frame, midi: number) => f.salience[midi - MIN_MIDI] ?? 0
 const inRange = (m: number) => m >= MIN_MIDI && m <= MAX_MIDI
 
-/** Untertöne, deren Obertöne genau auf dem Grundton von m landen: Oktave, Duodezime, Doppeloktave */
+/** Untertöne, deren Obertöne genau auf dem Grundton von m landen: Oktave, Duodezime, Doppeloktave, große Terz */
 const SUBS: [number, number][] = [
   [12, 2],
   [19, 3],
   [24, 4],
+  [28, 5],
 ]
 
 /**
- * Für die freie Schätzung zusätzlich der 5. und 6. Teilton (große Dezime plus Oktave, Duodezime
- * plus Oktave): Bei schwachem Grundton klingen sie sonst wie eigene, falsche Töne.
+ * Für die freie Schätzung zusätzlich der 6. Teilton (Duodezime plus Oktave): Bei schwachem
+ * Grundton klingt er sonst wie ein eigener, falscher Ton.
  */
-const PARTIALS: [number, number][] = [...SUBS, [28, 5], [31, 6]]
+const PARTIALS: [number, number][] = [...SUBS, [31, 6]]
 
 export interface Calibration {
   /** Ruhe-Salienz je Note (Raumrauschen, Lüfter, Brummen) */
@@ -269,30 +270,39 @@ export function isSounding(
   if (a2 > 0 && a1 < a2 * octaveRatio) return false
 
   // Gespielt wurde ein tieferer Ton, dessen Oberton hier liegt.
-  for (const [d, h] of SUBS) {
-    const sub = m - d
-    if (!inRange(sub) || expected.has(sub)) continue
-    // Der Unterton kann selbst nur Oberton eines erwarteten, noch tieferen Tons sein
-    // (G2 erwartet → Energie auf G3 → darf G4 nicht sperren).
-    if (SUBS.some(([d2]) => expected.has(sub - d2))) continue
-    const subFund = A(f, sub, 1)
-    // Ein echter tiefer Ton hat auch Teiltöne, die NICHT auf m fallen (z. B. die Quinte darüber).
-    const otherH = h === 2 ? 3 : 2
-    const subOther = A(f, sub, otherH)
-    const subOwn = profile?.(sub)
-    // Beleg für den tiefen Ton nur, wenn sein eigener Teilton nicht von einem anderen erwarteten
-    // Ton stammt (im Akkord C4+E4+A4 liegt E4s Oberton genau auf dem 3. Teilton von A3)
-    if (subOwn && subOwn.shape[otherH - 1] > 0.05 && !sharedPartial(sub, otherH, expected)) {
-      // Mit Profil des tiefen Tons: Aus seinem eigenen Teilton schätzen, wie laut er klingt, und
-      // daraus, wie viel Energie er auf m legt. Erklärt das fast alles, wurde nur er gespielt.
-      // Das greift auch, wenn sein Grundton auf diesem Klavier kaum zu hören ist.
-      const gain = subOther / subOwn.shape[otherH - 1]
-      if (a1 <= gain * subOwn.shape[h - 1] * 2.5) return false
-      continue
-    }
-    if (subFund > a1 * 0.35 && subOther > a1 * 0.2) return false
-  }
+  for (const [d, h] of SUBS) if (subBlocks(f, m, m - d, h, expected, profile)) return false
   return true
+}
+
+/** Sperrt der tiefere Ton `sub` (h-ter Teilton liegt auf m) den Ton `m`? */
+function subBlocks(
+  f: Frame,
+  m: number,
+  sub: number,
+  h: number,
+  expected: ReadonlySet<number>,
+  profile: ProfileLookup | null,
+): boolean {
+  if (!inRange(sub) || expected.has(sub)) return false
+  // Der Unterton kann selbst nur Oberton eines erwarteten, noch tieferen Tons sein
+  // (G2 erwartet → Energie auf G3 → darf G4 nicht sperren).
+  if (SUBS.some(([d2]) => expected.has(sub - d2))) return false
+  const a1 = A(f, m, 1)
+  const subFund = A(f, sub, 1)
+  // Ein echter tiefer Ton hat auch Teiltöne, die NICHT auf m fallen (z. B. die Quinte darüber).
+  const otherH = h === 2 ? 3 : 2
+  const subOther = A(f, sub, otherH)
+  const subOwn = profile?.(sub)
+  // Beleg für den tiefen Ton nur, wenn sein eigener Teilton nicht von einem anderen erwarteten
+  // Ton stammt (im Akkord C4+E4+A4 liegt E4s Oberton genau auf dem 3. Teilton von A3)
+  if (subOwn && subOwn.shape[otherH - 1] > 0.05 && !sharedPartial(sub, otherH, expected)) {
+    // Mit Profil des tiefen Tons: Aus seinem eigenen Teilton schätzen, wie laut er klingt, und
+    // daraus, wie viel Energie er auf m legt. Erklärt das fast alles, wurde nur er gespielt.
+    // Das greift auch, wenn sein Grundton auf diesem Klavier kaum zu hören ist.
+    const gain = subOther / subOwn.shape[otherH - 1]
+    return a1 <= gain * subOwn.shape[h - 1] * 2.5
+  }
+  return subFund > a1 * 0.35 && subOther > a1 * 0.2
 }
 
 /**
@@ -423,9 +433,6 @@ export class OnsetDetector {
   /** Vergleichswert halten: bis wann und auf welchem Spitzenpegel je Ton */
   private holdUntil: Float64Array
   private holdPeak: Float64Array
-  /** Hüllkurve nach absolutem 5-ms-Block (Frames überlappen; neuere Werte überschreiben ältere) */
-  private env: Map<number, number>[] = []
-  private envEvaluated = -Infinity
   private attacks: Attack[] = []
   /** Gate an, sobald Frames eine Hüllkurve tragen (NoteAnalyzer); Tests mit Hand-Frames ohne */
   gate = true
@@ -448,39 +455,32 @@ export class OnsetDetector {
     this.holdPeak = new Float64Array(n)
   }
 
-  /** Hüllkurven des Frames einsortieren und neu auswertbare Blöcke auf Anschläge prüfen */
+  /** Hüllkurven des Frames auf Anschläge prüfen (innerhalb des zusammenhängenden Fensters, unempfindlich gegen Timer-Jitter) */
   private trackAttacks(f: Frame, tMs: number) {
     const bands = f.env
-    if (!bands?.length) return
+    if (!bands?.length || bands[0].length <= ATTACK_RISE_BLOCKS + ATTACK_PEAK_BLOCKS) return
     const len = bands[0].length
-    const newest = Math.round(tMs / ENV_BLOCK_MS)
-    bands.forEach((env, i) => {
-      const map = (this.env[i] ??= new Map())
-      for (let k = 0; k < len; k++) map.set(newest - (len - 1 - k), env[k])
-      for (const b of map.keys()) if (b < newest - 400) map.delete(b)
-    })
     const floors = this.cal()?.envFloor ?? []
     // Anschlag in einem Band: schneller Sprung, der einen großen Teil des Folgepegels ausmacht
-    const ratioAt = (map: Map<number, number>, floor: number, b: number) => {
-      const now = map.get(b)
-      const before = map.get(b - ATTACK_RISE_BLOCKS)
-      if (now === undefined || before === undefined) return 0
+    const ratioAt = (band: Float32Array, floor: number, k: number) => {
+      const now = band[k]
+      const before = band[k - ATTACK_RISE_BLOCKS]
       const d = now - before
       if (d <= floor * ATTACK_FLOOR || d <= 0) return 0
       let peak = 0
-      for (let j = b; j <= b + ATTACK_PEAK_BLOCKS; j++) peak = Math.max(peak, map.get(j) ?? 0)
+      for (let j = k; j <= k + ATTACK_PEAK_BLOCKS; j++) peak = Math.max(peak, band[j])
       const ratio = d / (peak + 1e-12)
       return ratio >= ATTACK_RATIO && now >= ATTACK_ARRIVED * peak ? ratio : 0
     }
-    const from = Math.max(this.envEvaluated + 1, newest - len + 1 + ATTACK_RISE_BLOCKS)
-    for (let b = from; b <= newest - ATTACK_PEAK_BLOCKS; b++) {
-      this.envEvaluated = b
-      const ratio = Math.max(...this.env.map((map, i) => ratioAt(map, floors[i] ?? 0, b)))
+    // Start erst ab band[3] für `before` (k >= ATTACK_RISE_BLOCKS + 3): Die ersten drei Blöcke sind kürzer als 20 ms geglättet
+    for (let k = ATTACK_RISE_BLOCKS + 3; k <= len - 1 - ATTACK_PEAK_BLOCKS; k++) {
+      const at = tMs - (len - 1 - k) * ENV_BLOCK_MS
+      if (tMs - at > ATTACK_MAX_AGE_MS) continue
+      const ratio = Math.max(...bands.map((band, i) => ratioAt(band, floors[i] ?? 0, k)))
       if (!ratio) continue
-      const at = b * ENV_BLOCK_MS
-      const last = this.attacks[this.attacks.length - 1]
-      if (last && at - last.tMs < ATTACK_MERGE_MS) {
-        last.ratio = Math.max(last.ratio, ratio)
+      const existing = this.attacks.find((a) => Math.abs(at - a.tMs) < ATTACK_MERGE_MS)
+      if (existing) {
+        existing.ratio = Math.max(existing.ratio, ratio)
         continue
       }
       this.attacks.push({ tMs: at, ratio, used: new Set() })
@@ -533,15 +533,19 @@ export class OnsetDetector {
       // hielte ihn für den Oberton. Steigt aber der Ton selbst stark an und der tiefe nicht, ist
       // er neu angeschlagen: dann ohne Sperre gegen diese tiefen Töne prüfen.
       if (!sounding && expected.has(m) && rising) {
-        const subs = SUBS.map(([d]) => m - d).filter((x) => inRange(x))
+        const blockers = SUBS.map(([d, h]) => [m - d, h] as const)
+          .filter(([x, h]) => subBlocks(f, m, x, h, expected, profile))
+          .map(([x]) => x)
         // Grundton des tiefen Tons statt seiner Gesamtenergie: Die steigt mit, weil der neue Ton
-        // auf einem seiner Teiltöne liegt
-        const quiet = subs.every((x) => {
-          let lo = Infinity
-          for (let k = 0; k < this.filled; k++) lo = Math.min(lo, this.histA1[k][x - MIN_MIDI])
-          return A(f, x, 1) < lo * 1.3 + 1e-9
-        })
-        if (quiet) sounding = isSounding(f, m, new Set([...expected, ...subs]), cal, this.opt, profile)
+        // auf einem seiner Teiltöne liegt. Nur Untertöne prüfen, die m wirklich gesperrt haben.
+        const quiet =
+          blockers.length > 0 &&
+          blockers.every((x) => {
+            let lo = Infinity
+            for (let k = 0; k < this.filled; k++) lo = Math.min(lo, this.histA1[k][x - MIN_MIDI])
+            return A(f, x, 1) < lo * 1.3 + 1e-9
+          })
+        if (quiet) sounding = isSounding(f, m, new Set([...expected, ...blockers]), cal, this.opt, profile)
       }
       // Bestätigung über mehrere Frames: erwartete Töne 2, fremde Töne 3. Frames, in denen der
       // Anschlag erst am Fensterende liegt, zählen nie: Dort ist das Spektrum verschmiert und der

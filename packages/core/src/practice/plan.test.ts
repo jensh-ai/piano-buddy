@@ -74,6 +74,36 @@ describe('Fortschritt einer Stufe', () => {
     const a = [...three(D1), at(day(1), 'lh-fuenf', 'L', true), at(day(2), 'lh-fuenf', 'L', false)]
     expect(state(a)).toMatchObject({ status: 'firm', due: day(4) })
   })
+
+  it('Fehlversuch auf hoher Stufe stuft sanft um eins zurück statt auf 0', () => {
+    const a = [
+      ...three(D1),
+      at(day(1), 'lh-fuenf', 'L', true), // level 1 (3 Tage)
+      at(day(4), 'lh-fuenf', 'L', true), // level 2 (7 Tage)
+      at(day(11), 'lh-fuenf', 'L', true), // level 3 (21 Tage)
+      at(day(32), 'lh-fuenf', 'L', false), // verpatzt → level 2 (7 Tage), nicht 0
+    ]
+    expect(state(a)).toMatchObject({ level: 2, due: day(39), status: 'firm' })
+  })
+
+  it('Mut zum Tempo oder weniger Hilfe am fälligen Tag straft bei Fehlern nicht ab', () => {
+    const withTempo = (dayStr: string, clean: boolean, tempo?: number, keyHelp?: Attempt['keyHelp']): Attempt => ({
+      ...at(dayStr, 'lh-fuenf', 'L', clean),
+      ...(tempo !== undefined ? { tempo } : {}),
+      ...(keyHelp !== undefined ? { keyHelp } : {}),
+    })
+    // In Warten mit Sofort-Hilfe gelernt
+    const base = [0, 1, 2].map(() => withTempo(D1, true, undefined, 'now'))
+    // Am fälligen Tag Tempo 60 % probiert und verpatzt: nicht abwerten
+    const stretchedTempo = [...base, withTempo(day(1), false, 0.6, 'now')]
+    expect(state(stretchedTempo)).toMatchObject({ level: 0, due: day(1), status: 'learned' })
+    // Ohne Hilfe probiert und verpatzt: ebenfalls nicht abwerten
+    const stretchedHelp = [...base, withTempo(day(1), false, undefined, 'off')]
+    expect(state(stretchedHelp)).toMatchObject({ level: 0, due: day(1), status: 'learned' })
+    // Danach sauber im neuen Tempo → gefestigt
+    const passed = [...stretchedTempo, withTempo(day(1), true, 0.6, 'now')]
+    expect(state(passed)).toMatchObject({ level: 1, status: 'firm', due: day(4) })
+  })
 })
 
 describe('Tagesplan', () => {

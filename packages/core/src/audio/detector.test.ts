@@ -130,6 +130,21 @@ describe('Mikrofon-Erkennung erwarteter Töne', () => {
     expect(midis(o)).toEqual([n('C4')])
   })
 
+  it('sperrt die große Terz über der Doppeloktave (5. Teilton: D2 → Fis4) ohne den Akkord zu blockieren', () => {
+    const chord = ['A3', 'Cis4', 'Fis4'].map(n)
+    const onlyBass = onsets(render(1.2, [{ midi: n('D2'), at: 0.4, amp: 0.25 }]), chord)
+    expect(midis(onlyBass)).not.toContain(n('Fis4'))
+
+    const seq = onsets(
+      render(2.2, [
+        { midi: n('D2'), at: 0.4, amp: 0.25 },
+        ...chord.map((midi) => ({ midi, at: 1.3, amp: 0.25 })),
+      ]),
+      (t) => (t < 1000 ? [n('D2')] : chord),
+    )
+    expect(midis(seq)).toEqual([n('D2'), ...chord])
+  })
+
   // BEKANNTE GRENZE des Mikrofons (it.fails = wir erwarten das Scheitern): Liegt der hohe Ton auf
   // einem Oberton des tiefen (Oktave, Duodezime, Doppeloktave) und sind beide erwartet, hört die
   // App ihn auch, wenn nur der tiefe gespielt wird. Ein Lautstärkevergleich hilft nicht, weil sich
@@ -204,6 +219,41 @@ describe('Mikrofon-Erkennung erwarteter Töne', () => {
     it('mit Profil zählt die Oktave darunter nicht als F3', () => {
       const o = onsets(render(1.2, [{ midi: n('F2'), at: 0.4, fund: WEAK }]), [f3], profile)
       expect(midis(o)).not.toContain(f3)
+    })
+  })
+
+  describe('mit Timer-Jitter auf dem 5-ms-Anschlags-Gate', () => {
+    function onsetsJittered(sig: Float32Array, expected: number[]) {
+      const fs = frames(sig)
+      const jitter = [0, 12, -10, 11, -12, 8, -9]
+      const quiet = fs.filter((x) => x.t < 180).map((x) => x.f)
+      const cal = calibrate(quiet)
+      const det = new OnsetDetector(() => cal)
+      const exp = new Set(expected)
+      const out: { midi: number; t: number }[] = []
+      fs.forEach(({ t, f }, i) => {
+        const jt = t + jitter[i % jitter.length]
+        for (const m of det.push(f, jt, exp)) out.push({ midi: m, t: jt })
+      })
+      return out
+    }
+
+    it('erkennt einen sauberen Ton trotz ±12 ms Frame-Jitter genau einmal', () => {
+      const o = onsetsJittered(render(1.2, [{ midi: n('E4'), at: 0.4 }]), [n('E4')])
+      expect(o.map((x) => x.midi)).toEqual([n('E4')])
+    })
+
+    it('lässt eine langsame Rampe (Summen) auch bei Jitter nicht durch', () => {
+      const sr = 48000
+      const durS = 1.4
+      const sig = new Float32Array(Math.round(durS * sr))
+      for (let i = 0; i < sig.length; i++) {
+        const t = i / sr
+        const env = t < 0.2 ? 0 : Math.min(1, (t - 0.2) / 0.8)
+        sig[i] = 0.12 * env * Math.sin(2 * Math.PI * 330 * t)
+      }
+      const o = onsetsJittered(sig, [n('E4')])
+      expect(o).toEqual([])
     })
   })
 })

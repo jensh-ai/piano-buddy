@@ -351,6 +351,28 @@ describe('Interaktions-Karte', () => {
     assert.ok(report.marks.some((m) => m.kind === 'phase' && m.text === 'running'), 'Phasenwechsel fehlt im Bericht')
     assert.equal(report.lessonId, 'lh-fuenf')
   })
+
+  it('Ergebniskarte: Wackel-Takt-Knopf startet gezielte Takt-Schleife ohne neuen Versuch', async () => {
+    await open('lh-fuenf')
+    for (const n of [48, 50, 52, 53]) play(n)
+    play(57)
+    for (const n of [55, 53, 52, 50, 48]) play(n)
+    assert.equal((await until(() => session()?.phase === 'result' && session(), 4000))?.phase, 'result')
+    assert.equal(attempts(), 1)
+    assert.ok(ev(`return !!document.querySelector('.result-bar-btn')`), 'Wackel-Takt-Knopf fehlt')
+    ev(`document.querySelector('.result-bar-btn').click(); return true`)
+    const looped = await until(() => {
+      const s = session()
+      return s?.fromBar === '2' && s?.phase === 'waiting' ? s : null
+    })
+    assert.ok(looped, 'Takt-Schleife für Takt 2 startete nicht')
+    for (const n of [55, 53, 52, 50]) {
+      play(n)
+      await sleep(60)
+    }
+    assert.equal((await until(() => session()?.phase === 'result' && session(), 4000))?.phase, 'result')
+    assert.equal(attempts(), 1, 'Takt-Schleife darf keinen neuen Gesamtversuch loggen')
+  })
 })
 
 // Stücke in Stufen und Pop-Pfad (STU-1287, STU-1271)

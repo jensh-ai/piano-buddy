@@ -28,6 +28,13 @@
   display: grid;
   gap: 18px;
 }
+.app-home-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .app-home-section .pb-gallery {
   margin-top: 0;
 }

@@ -96,7 +96,11 @@ export function useMidiInput(onEvent: (e: InputEvent) => void) {
   const toggle = useCallback(() => {
     if (handleRef.current || connecting.current) return stop()
     if (!midiKind())
-      return void toast(t.practice.midi.unsupportedTitle, { description: t.practice.midi.unsupportedBody, duration: 7000 })
+      return void toast(t.practice.midi.unsupportedTitle, {
+        description: t.practice.midi.unsupportedBody,
+        duration: 7000,
+        action: { label: t.practice.midi.unsupportedAction, href: 'https://pianobuddy.fyi/#launch' },
+      })
     void start()
   }, [start, stop])
 

@@ -28,6 +28,7 @@ import { useMidiInput } from './useMidiInput'
 import { keepAwake } from '../../input/midi'
 import { swapModules } from './swapModules'
 import { createParts } from '@ui-sdk/react/primitive'
+import { useShortcut } from '@ui-sdk/react/shortcuts'
 import { practiceSession, type SessionPhase } from './practiceSession'
 import { AppBar } from '@piano/ui/shared/AppBar'
 import { getPref, getPrefValue, setPref, setPrefValue } from './prefs'
@@ -245,6 +246,19 @@ export function PracticeScreen({
   }
   const markHintedRef = useRef(markHinted)
   markHintedRef.current = markHinted
+  /** Kurzer Hinweis „Tippen zum Anhalten“ beim ersten Start im Mitspielen, verschwindet von selbst */
+  const [seenPause, setSeenPause] = useState(() => getPref('hint.pause', false))
+  const seenPauseRef = useRef(seenPause)
+  seenPauseRef.current = seenPause
+  const [tapCue, setTapCue] = useState(false)
+  const tapCueTimer = useRef<number | undefined>(undefined)
+  const flashTapCue = useCallback(() => {
+    if (seenPauseRef.current) return
+    setTapCue(true)
+    window.clearTimeout(tapCueTimer.current)
+    tapCueTimer.current = window.setTimeout(() => setTapCue(false), 3000)
+  }, [])
+  useEffect(() => () => window.clearTimeout(tapCueTimer.current), [])
   const heardRef = useRef<number[]>([])
   const levelRef = useRef(0)
   const beatRef = useRef(0)
@@ -321,7 +335,8 @@ export function PracticeScreen({
     audioContext()
     const s = wired(new TempoSession(lesson, prev.stage, prev.tempo, (r) => onPassRef.current(r)))
     if (!full && prev.partial) {
-      s.seek(prev.from)
+      if (prev.to !== null) s.loopRange(prev.from, prev.to)
+      else s.seek(prev.from)
       s.resume(performance.now())
     } else s.start(performance.now())
     for (const k of s.countInClicks()) scheduleClick(s.timeOf(k), k)
@@ -329,8 +344,9 @@ export function PracticeScreen({
     tempoRef.current = s
     setResult(null)
     markHintedRef.current('play')
+    flashTapCue()
     force((x) => x + 1)
-  }, [lesson])
+  }, [lesson, flashTapCue])
 
   const pauseTempo = (reason: PauseReason = 'tap') => {
     const s = tempoRef.current
@@ -338,6 +354,12 @@ export function PracticeScreen({
     s.pause(performance.now())
     pauseReasonRef.current = reason
     pausedAtRef.current = performance.now()
+    window.clearTimeout(tapCueTimer.current)
+    setTapCue(false)
+    if (!seenPauseRef.current) {
+      setPref('hint.pause', true)
+      setSeenPause(true)
+    }
     cancelClicks()
     force((x) => x + 1)
   }
@@ -351,6 +373,7 @@ export function PracticeScreen({
     s.resume(performance.now())
     for (const k of s.countInClicks()) scheduleClick(s.timeOf(k), k)
     nextClickRef.current = s.firstBeat
+    flashTapCue()
     force((x) => x + 1)
   }
   const resumeRef = useRef(resumeTempo)
@@ -932,7 +955,7 @@ export function PracticeScreen({
       if (k >= 1) settleRef.current = null
       else v = { ...v, beat: st.from + (v.beat - st.from) * (1 - (1 - k) ** 3) }
     }
-    if (labels > 0) v = { ...v, barLabels: { alpha: labels, label: barLabel } }
+    v = { ...v, barLabels: { alpha: labels, label: barLabel } }
     shownBeatRef.current = v.beat
     shownStepRef.current = v.stepStart
     // Debug: welche Tasten jetzt leuchten (wie in der Pianorolle) und wann das Bild kam
@@ -1044,6 +1067,31 @@ export function PracticeScreen({
     setResult(null)
     force((x) => x + 1)
   }
+  /** Einen einzelnen Takt in Schleife üben */
+  const drillBar = (bar: number) => {
+    const fromBeat = Math.max(0, (lesson.pickup ? bar : bar - 1) * lesson.beatsPerBar)
+    const toBeat = fromBeat + lesson.beatsPerBar
+    setResult(null)
+    const curTempo = tempoRef.current
+    if (curTempo) {
+      stopDemoRef.current()
+      cancelClicks()
+      audioContext()
+      const next = wired(new TempoSession(lesson, curTempo.stage, curTempo.tempo, (r) => onPassRef.current(r)))
+      next.loopRange(fromBeat, toBeat)
+      next.resume(performance.now())
+      for (const k of next.countInClicks()) scheduleClick(next.timeOf(k), k)
+      nextClickRef.current = next.firstBeat
+      tempoRef.current = next
+      markHintedRef.current('play')
+      flashTapCue()
+    } else if (sessionRef.current) {
+      sessionRef.current.loopRange(fromBeat, toBeat)
+      beatRef.current = sessionRef.current.beat
+    }
+    labelsUntilRef.current = performance.now() + BAR_LABELS_MS
+    force((x) => x + 1)
+  }
 
   const ts = tempoRef.current
   const s = sessionRef.current
@@ -1062,6 +1110,48 @@ export function PracticeScreen({
     else if (barState === 'paused') resumeTempo()
     else fromStart()
   }
+
+  useShortcut(
+    'Space',
+    (e) => {
+      e.preventDefault()
+      if (demoRef.current) stopDemo()
+      else onPlay()
+    },
+    { when: () => !(document.activeElement instanceof HTMLButtonElement) && (!!demoRef.current || !!tempoRef.current) },
+  )
+  useShortcut(
+    'Escape',
+    (e) => {
+      e.preventDefault()
+      if (demoRef.current) stopDemo()
+      else if (tempoRef.current?.running) pauseTempo('tap')
+      else if (result) fromStart()
+    },
+    { when: () => !!demoRef.current || !!tempoRef.current?.running || !!result },
+  )
+  useShortcut(
+    'ArrowLeft',
+    (e) => {
+      e.preventDefault()
+      const cur = tempoRef.current ? tempoRef.current.beatAt(performance.now()) : (sessionRef.current?.beat ?? 0)
+      seekTo(Math.max(scrubLo, Math.floor((cur - 1e-6) / lesson.beatsPerBar) * lesson.beatsPerBar))
+      labelsUntilRef.current = performance.now() + BAR_LABELS_MS
+      force((x) => x + 1)
+    },
+    { when: () => !document.activeElement?.closest('.keys-a11y') && !result && !demo && !tempoRef.current?.running },
+  )
+  useShortcut(
+    'ArrowRight',
+    (e) => {
+      e.preventDefault()
+      const cur = tempoRef.current ? tempoRef.current.beatAt(performance.now()) : (sessionRef.current?.beat ?? 0)
+      seekTo(Math.min(scrubHi, (Math.floor(cur / lesson.beatsPerBar + 1e-6) + 1) * lesson.beatsPerBar))
+      labelsUntilRef.current = performance.now() + BAR_LABELS_MS
+      force((x) => x + 1)
+    },
+    { when: () => !document.activeElement?.closest('.keys-a11y') && !result && !demo && !tempoRef.current?.running },
+  )
   /** Tipp in Bahn oder Notenband: Vorspielen endet, Mitspielen hält an bzw. setzt fort */
   const onLaneTap = () => {
     if (demoRef.current) return stopDemo()
@@ -1116,9 +1206,11 @@ export function PracticeScreen({
     inputs: { midi: midi.state === 'on' ? midi.devices : [], mic: micStatus },
   })
   const noInput = micStatus === 'off' && midi.state === 'off'
+  const micOnly = micStatus === 'listening' && !(midi.state === 'on' && midi.devices.length > 0)
   const join = (...parts: (string | false)[]) => parts.filter(Boolean).join(' ') || null
   /** Takt, ab dem gerade eine Stelle geübt wird (0: von vorn) */
   const fromBar = ts?.partial ? barOf(lesson, ts.fromNote) : s?.partial ? barOf(lesson, s.fromBeat) : 0
+  const loopBar = ts?.partial && ts.to !== null ? barOf(lesson, ts.fromNote) : s?.partial && s.toBeat !== null ? barOf(lesson, s.fromBeat) : 0
   const laneHint = result
     ? null
     : ts?.paused
@@ -1126,18 +1218,26 @@ export function PracticeScreen({
         ? t.tempo.pausedMidi
         : fromBar && pauseReasonRef.current === 'seek'
           ? t.tempo.pausedAt(fromBar)
-          : t.tempo.paused
+          : micOnly
+            ? t.tempo.pausedMic
+            : t.tempo.paused
       : !ts && midiLost && midi.state === 'on'
         ? t.practice.midiLost
-        : !ts && fromBar && !s?.started
-        ? t.practice.fromBar(fromBar)
-        : running || demo
-          ? null
-          : ts
-            ? join(!hinted.play && t.tempo.hintPlay, noInput && t.tempo.hintNoInput, cramped && t.practice.rotateForKeys)
-            : !played
-              ? join(!hinted.wait && t.tempo.hintWait, noInput && t.tempo.hintNoInput, cramped && t.practice.rotateForKeys)
-              : null
+        : !ts && loopBar && !s?.started
+          ? t.practice.loopingBar(loopBar)
+          : !ts && fromBar && !s?.started
+            ? t.practice.fromBar(fromBar)
+            : running
+              ? tapCue
+                ? t.tempo.tapToPause
+                : null
+              : demo
+                ? null
+                : ts
+                  ? join(!hinted.play && (micOnly ? t.tempo.hintPlayMic : t.tempo.hintPlay), noInput && t.tempo.hintNoInput, cramped && t.practice.rotateForKeys)
+                  : !played
+                    ? join(!hinted.wait && t.tempo.hintWait, noInput && t.tempo.hintNoInput, cramped && t.practice.rotateForKeys)
+                    : null
 
   return (
     <div className={`practice ${paper ? 'paper' : ''}${running ? ' hush' : ''}`} onPointerDown={onSurface}>
@@ -1178,6 +1278,7 @@ export function PracticeScreen({
             micStatus={micStatus}
             levelRef={levelRef}
             onToggleMic={toggleMic}
+            onRecalibrateMic={() => micRef.current?.recalibrate()}
             metronome={metronome}
             onMetronome={setMetronome}
             showNames={showNames}
@@ -1278,9 +1379,11 @@ export function PracticeScreen({
             clean={cleanCount(stage)}
             onAgain={again}
             onFromStart={fromStart}
+            onDrillBar={drillBar}
             onNext={setStage}
             onNextLesson={onNextLesson}
             onTempo={(v) => setTempo(v, true)}
+            micOnly={micOnly}
             tempo={tempo}
             cleanTempos={cleanTempos(stage)}
             note={progressNote}

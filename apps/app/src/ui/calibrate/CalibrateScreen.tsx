@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 import { audioContext } from '@piano/core/audio/audio'
 import { MicListener, type MicStatus } from '@piano/core/audio/mic'
 import { TakeCollector, checkTake, evaluateTake, type Take } from '@piano/core/audio/calibrate'
@@ -50,7 +51,7 @@ type Status =
 
 const up = (notes: number[]) => [...notes, ...notes.slice(0, -1).reverse()]
 const SCALE: Record<Hand, number[]> = {
-  L: up([48, 50, 52, 53, 55, 57, 59, 60]),
+  L: up([41, 43, 45, 48, 50, 52, 53, 55, 57, 59, 60]),
   R: up([60, 62, 64, 65, 67, 69, 71, 72]),
 }
 function notesOf(hand: Hand) {
@@ -252,28 +253,33 @@ export function CalibrateScreen({ onBack, synced }: { onBack: () => void; synced
                 <li key={tip}>{tip}</li>
               ))}
             </ul>
-            <div className="calib-hands" role="radiogroup" aria-label={t.practice.hand}>
+            <SegmentedControl
+              className="calib-hands"
+              aria-label={t.practice.hand}
+              value={choice}
+              onValueChange={(v) => v && setChoice(v as HandChoice)}
+            >
+              <SegmentedControlIndicator className="calib-hands-indicator" />
               {(['L', 'R', 'LR'] as const).map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  role="radio"
-                  aria-checked={choice === h}
-                  className={`calib-hand${choice === h ? ' on' : ''}`}
-                  onClick={() => setChoice(h)}
-                >
+                <SegmentedControlItem key={h} value={h} className="calib-hand">
                   <span>{t.calib.hands[h]}</span>
                   <small>{t.calib.strikeCount(sequence(mode, h).length)}</small>
-                </button>
+                </SegmentedControlItem>
               ))}
-            </div>
-            <div className="calib-modes" role="radiogroup">
+            </SegmentedControl>
+            <SegmentedControl
+              className="calib-modes"
+              aria-label={t.calib.title}
+              value={mode}
+              onValueChange={(v) => v && setMode(v as Mode)}
+            >
+              <SegmentedControlIndicator className="calib-modes-indicator" />
               {(['scale', 'all'] as const).map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={mode === m} className={`chip-mode${mode === m ? ' on' : ''}`} onClick={() => setMode(m)}>
+                <SegmentedControlItem key={m} value={m} className="chip-mode">
                   {t.calib.modes[m]}
-                </button>
+                </SegmentedControlItem>
               ))}
-            </div>
+            </SegmentedControl>
             {existing && (
               <p className="calib-small">
                 {t.calib.existing(new Date(existing.createdAt).toLocaleDateString(locale))}{' '}

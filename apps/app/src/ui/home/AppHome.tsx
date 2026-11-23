@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 import type { Lesson } from '@piano/core/music/lessons'
 import { PIECE_ORDER, parseVersionId, versionsOf } from '@piano/core/music/versions'
 import { lessonDone, nextLesson, recommendedVersion, totals } from '@piano/core/practice/progress'
@@ -15,6 +16,8 @@ import { Today } from './Today'
 import { OwnPieces } from '../pieces/OwnPieces'
 import { PopSection } from '../pop/PopSection'
 
+const isNative = () => !!(window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+
 /**
  * Startseite der App (Web unter /app, iOS): ohne Werbeteil. Oben „Weiter mit …“, dann Lernpfad
  * und Lieder. Die Website (pianobuddy.fyi) erklärt, die App übt.
@@ -23,6 +26,7 @@ export function AppHome({ synced }: { synced: boolean }) {
   useThemeColor('#fbf7ef')
   useRememberedScroll()
   const navigate = useNavigate()
+  const [catalogView, setCatalogView] = useState<'path' | 'songs'>('path')
   const next = nextLesson()
   const { total, learned, clean } = totals()
   const started = clean > 0
@@ -58,26 +62,48 @@ export function AppHome({ synced }: { synced: boolean }) {
         {started && <p className="pb-mono app-home-stats">{t.home.stats(learned, total, clean)}</p>}
 
         <section className="app-home-section" aria-labelledby="app-path">
-          <h2 id="app-path" className="pb-h2">
-            {t.home.pathTitle}
-          </h2>
-          <ol className="pb-path">
-            {PIECE_ORDER.map((pieceId, i) => {
-              // Die Zeile zeigt die empfohlene Fassung; erledigt ist das Stück mit dem Original
-              const versions = versionsOf(pieceId)
-              return (
-                <LessonRow
-                  key={pieceId}
-                  lesson={recommendedVersion(pieceId)}
-                  index={i}
-                  done={lessonDone(versions[versions.length - 1])}
-                  isNext={pieceId === nextPiece}
-                  onOpen={open}
-                />
-              )
-            })}
-          </ol>
-          <p className="pb-note">{t.home.pathNote}</p>
+          <div className="app-home-section-head">
+            <h2 id="app-path" className="pb-h2">
+              {catalogView === 'path' ? t.home.pathTitle : t.home.songsTitle}
+            </h2>
+            <SegmentedControl
+              className="lang"
+              aria-label={t.home.pathTitle}
+              value={catalogView}
+              onValueChange={(v) => v && setCatalogView(v as 'path' | 'songs')}
+            >
+              <SegmentedControlIndicator className="lang-indicator" />
+              <SegmentedControlItem value="path" className="lang-item">
+                {t.home.viewPath}
+              </SegmentedControlItem>
+              <SegmentedControlItem value="songs" className="lang-item">
+                {t.home.viewSongs}
+              </SegmentedControlItem>
+            </SegmentedControl>
+          </div>
+          {catalogView === 'path' ? (
+            <>
+              <ol className="pb-path">
+                {PIECE_ORDER.map((pieceId, i) => {
+                  // Die Zeile zeigt die empfohlene Fassung; erledigt ist das Stück mit dem Original
+                  const versions = versionsOf(pieceId)
+                  return (
+                    <LessonRow
+                      key={pieceId}
+                      lesson={recommendedVersion(pieceId)}
+                      index={i}
+                      done={lessonDone(versions[versions.length - 1])}
+                      isNext={pieceId === nextPiece}
+                      onOpen={open}
+                    />
+                  )
+                })}
+              </ol>
+              <p className="pb-note">{t.home.pathNote}</p>
+            </>
+          ) : (
+            <SongGallery onOpen={open} />
+          )}
         </section>
 
         <PopSection
@@ -87,17 +113,15 @@ export function AppHome({ synced }: { synced: boolean }) {
           }}
         />
 
-        <section className="app-home-section" aria-labelledby="app-songs">
-          <h2 id="app-songs" className="pb-h2">
-            {t.home.songsTitle}
-          </h2>
-          <SongGallery onOpen={open} />
-        </section>
-
         <OwnPieces onOpen={(pieceId) => void navigate({ to: '/piece/$pieceId', params: { pieceId } })} />
 
         <footer className="app-home-foot">
           <Link to="/calibrate">{t.calib.title}</Link>
+          {!isNative() && (
+            <a href="https://pianobuddy.fyi/#launch" target="_blank" rel="noopener">
+              {t.launch.appFootLink}
+            </a>
+          )}
           <a href="https://pianobuddy.fyi/changelog" target="_blank" rel="noopener">
             Changelog
           </a>

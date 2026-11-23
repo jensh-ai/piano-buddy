@@ -14,6 +14,18 @@ const Check = () => (
   </svg>
 )
 
+/** Plattform-Zeichen in der Vorankündigungs-Pille (keine Store-Original-Abzeichen) */
+const StoreGlyph = ({ index }: { index: number }) =>
+  index === 0 ? (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16.4 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.6-1.3-.1-2.5.8-3.2.8s-1.7-.8-2.8-.7c-1.4 0-2.7.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7s1.7.7 2.8.7c1.2 0 1.9-1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.5-1-2.5-3.4ZM14.3 6.5c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 1.9-.5 2.5-1.2Z" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M5 3.6c0-.8.9-1.3 1.6-.9l13 7.5c.7.4.7 1.4 0 1.8l-13 7.5c-.7.4-1.6-.1-1.6-.9V3.6Z" />
+    </svg>
+  )
+
 /**
  * „Bald als App“: App Store und Google Play als Platzhalter (noch nicht verfügbar, daher keine
  * Original-Abzeichen), darunter die Launch-Liste mit Double-Opt-in. Ein Feld, zwei Häkchen.
@@ -54,13 +66,12 @@ export function LaunchSection() {
           </h2>
           <p className="pb-body">{l.lede}</p>
           <ul className="launch-stores">
-            {l.stores.map((s) => (
+            {l.stores.map((s, i) => (
               <li key={s.name} className="launch-store" aria-label={`${s.pre} ${s.name}`}>
-                <span className="launch-store-pre" aria-hidden="true">
-                  {s.pre}
-                </span>
-                <span className="launch-store-name" aria-hidden="true">
-                  {s.name}
+                <StoreGlyph index={i} />
+                <span className="launch-store-label" aria-hidden="true">
+                  <span className="launch-store-pre">{s.pre}</span>
+                  <span className="launch-store-name">{s.name}</span>
                 </span>
               </li>
             ))}

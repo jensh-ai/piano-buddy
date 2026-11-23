@@ -1,10 +1,23 @@
 import { stagesFor, type Lesson, type Stage } from '../music/lessons'
+import { lessonById } from '../music/pieceStore'
 import { LEVELS, PATH, parseVersionId, versionId, versionsOf } from '../music/versions'
-import { store } from '../sync/store'
+import { store, type Attempt } from '../sync/store'
 import { CLEAN_GOAL } from './goal'
 import { dailyPlan, dayKey, stageStates, streak, type StageState } from './plan'
 import { popFocusItem, popLessonsIn, popNext, popUnlocked } from './popPlan'
 import { popPrefs } from '../music/popPrefs'
+
+function ownLessonsIn(attempts: Attempt[]): Lesson[] {
+  const seen = new Set<string>()
+  const out: Lesson[] = []
+  for (const a of attempts) {
+    if (!a.lessonId.startsWith('own-') || seen.has(a.lessonId)) continue
+    seen.add(a.lessonId)
+    const l = lessonById(a.lessonId)
+    if (l) out.push(l)
+  }
+  return out
+}
 
 /** Sitzt die Stufe, in dieser Fassung oder in einer schwereren desselben Stücks? */
 function stageDone(l: Lesson, s: Stage): boolean {
@@ -48,16 +61,16 @@ export function currentStates() {
   const v = store.version()
   if (!cache || cache.v !== v) {
     const attempts = store.attempts()
-    cache = { v, states: stageStates(attempts, [...PATH, ...popLessonsIn(attempts)]) }
+    cache = { v, states: stageStates(attempts, [...PATH, ...popLessonsIn(attempts), ...ownLessonsIn(attempts)]) }
   }
   return cache.states
 }
 
-/** Tagesplan und Serie für heute: Lernpfad, Wiederholungen (auch Pop), dazu der nächste Pop-Schritt */
+/** Tagesplan und Serie für heute: Lernpfad, Wiederholungen (auch Pop und eigene Stücke), dazu der nächste Pop-Schritt */
 export function today() {
   const attempts = store.attempts()
   const day = dayKey(Date.now())
-  const plan = dailyPlan(attempts, day, [...PATH, ...popLessonsIn(attempts)], PATH)
+  const plan = dailyPlan(attempts, day, [...PATH, ...popLessonsIn(attempts), ...ownLessonsIn(attempts)], PATH)
   const pop = popFocusItem(attempts, day, popPrefs.patterns())
   if (pop) plan.items.push(pop)
   return { plan: { items: plan.items, complete: plan.items.every((i) => i.done) }, streak: streak(attempts, day) }

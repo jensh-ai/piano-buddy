@@ -142,6 +142,37 @@ describe('Warte-Modus', () => {
       expect(s.holding).toBeNull()
       expect(s.index).toBe(1)
     })
+
+    it('hält eine lange Bassnote nicht über den nächsten Ton der anderen Hand hinaus', () => {
+      // Ode an die Freude, beide Hände: Schlag 0 hat C3:4 (links) und E4:1 (rechts), Schlag 1 hat E4
+      const { s, play } = run('ode', 'LR')
+      play(n('C3'))
+      play(n('E4'))
+      expect(s.holding).toBeNull()
+      expect(s.index).toBe(1)
+    })
+
+    it('begrenzt die Haltedauer auf den Abstand bis zum nächsten Schritt', () => {
+      vi.spyOn(performance, 'now').mockReturnValue(0)
+      const mixed: Lesson = {
+        id: 'mixed-hold',
+        title: { de: 'Test', en: 'Test' },
+        goal: { de: '', en: '' },
+        bpm: 60,
+        beatsPerBar: 4,
+        notes: [
+          { midi: n('C3'), start: 0, dur: 4, hand: 'L' },
+          { midi: n('E4'), start: 0, dur: 2, hand: 'R' },
+          { midi: n('F4'), start: 2, dur: 1, hand: 'R' },
+        ],
+      }
+      const s = new WaitSession(mixed, 'LR', () => {})
+      s.restart()
+      s.input({ midi: n('C3'), tMs: 500, source: 'midi' })
+      s.input({ midi: n('E4'), tMs: 500, source: 'midi' })
+      expect(s.holding).not.toBeNull()
+      expect(s.holding!.beats).toBe(2)
+    })
   })
 })
 
@@ -463,5 +494,83 @@ describe('Warte-Modus: Hilfe gezählt', () => {
     for (const m of ['C3', 'D3', 'E3', 'F3', 'G3', 'F3', 'E3', 'D3', 'C3']) play(n(m))
     wait(10_000)
     expect(results[1].hinted).toBe(0)
+  })
+})
+
+describe('Warte-Modus: Takt-Schleife (A–B)', () => {
+  const twoBars: Lesson = {
+    id: 'loop-wait',
+    title: { de: 'Schleife', en: 'Loop' },
+    goal: { de: '', en: '' },
+    bpm: 60,
+    beatsPerBar: 4,
+    notes: (['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] as const).map((p, i): ScoreNote => ({ midi: n(p), start: i, dur: 1, hand: 'R' })),
+  }
+  const pitches = twoBars.notes.map((x) => x.midi)
+
+  it('loopRange(4, 8) spielt nur den Abschnitt, meldet Takt 2 und wiederholt sich mit again()', () => {
+    const results: PassResult[] = []
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    const s = new WaitSession(twoBars, 'R', (r) => results.push(r))
+    s.loopRange(4, 8)
+    expect(s.index).toBe(4)
+    expect(s.partial).toBe(true)
+    let t = 0
+    for (const m of pitches.slice(4)) {
+      s.input({ midi: m, tMs: (t += 500), source: 'midi' })
+      s.tick(t)
+    }
+    expect(results).toHaveLength(1)
+    expect(results[0].from).toEqual({ beat: 4, bar: 2, toBar: 2 })
+    expect(results[0].percent).toBe(100)
+    s.again()
+    expect(s.index).toBe(4)
+    for (const m of pitches.slice(4)) {
+      s.input({ midi: m, tMs: (t += 500), source: 'midi' })
+      s.tick(t)
+    }
+    expect(results).toHaveLength(2)
+    s.restart()
+    expect(s.index).toBe(0)
+    expect(s.partial).toBe(false)
+  })
+})
+
+describe('Warte-Modus: Oberton im nächsten Schritt', () => {
+  const overtoneLesson: Lesson = {
+    id: 'overtone-upcoming',
+    title: { de: 'Oberton', en: 'Overtone' },
+    goal: { de: '', en: '' },
+    bpm: 60,
+    beatsPerBar: 4,
+    notes: [
+      { midi: n('D2'), start: 0, dur: 1, hand: 'L' },
+      { midi: n('A3'), start: 1, dur: 1, hand: 'L' },
+      { midi: n('Cis4'), start: 1, dur: 1, hand: 'L' },
+      { midi: n('Fis4'), start: 2, dur: 1, hand: 'L' },
+    ],
+  }
+
+  it('verzeiht einen verzögert geprüften Oberton aus dem Mikrofon, bei MIDI nicht', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    const micLog: string[] = []
+    const sMic = new WaitSession(overtoneLesson, 'L', () => {}, { wrongDelayMs: 450 })
+    sMic.restart()
+    sMic.onJudge = (j) => micLog.push(j.verdict)
+    sMic.input({ midi: n('D2'), tMs: 100, source: 'mic' })
+    sMic.input({ midi: n('Fis4'), tMs: 140, source: 'mic' }) // in upcoming, aber 5. Teilton von D2
+    sMic.tick(700)
+    expect(sMic.wrongCount).toBe(0)
+    expect(micLog).toEqual(['hit', 'overtone'])
+
+    const midiLog: string[] = []
+    const sMidi = new WaitSession(overtoneLesson, 'L', () => {}, { wrongDelayMs: 450 })
+    sMidi.restart()
+    sMidi.onJudge = (j) => midiLog.push(j.verdict)
+    sMidi.input({ midi: n('D2'), tMs: 100, source: 'midi' })
+    sMidi.input({ midi: n('Fis4'), tMs: 140, source: 'midi' })
+    sMidi.tick(700)
+    expect(sMidi.wrongCount).toBe(1)
+    expect(midiLog).toEqual(['hit', 'wrong'])
   })
 })

@@ -1,4 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { parseVersionId } from '@piano/core/music/versions'
+import { recommendedVersion } from '@piano/core/practice/progress'
 import { HomeScreen } from '../ui/home/HomeScreen'
 
 export const Route = createFileRoute('/')({ component: Home })
@@ -7,5 +9,5 @@ export const Route = createFileRoute('/')({ component: Home })
 const openInApp = (id: string) => window.location.assign(`/app/play/${id}`)
 
 function Home() {
-  return <HomeScreen onOpen={(l) => openInApp(l.id)} />
+  return <HomeScreen onOpen={(l) => openInApp(recommendedVersion(parseVersionId(l.id).pieceId).id)} />
 }

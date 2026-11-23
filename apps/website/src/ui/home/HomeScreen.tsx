@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { LESSONS, type Lesson } from '@piano/core/music/lessons'
-import { lessonDone, nextLesson, totals } from '@piano/core/practice/progress'
-import { parseVersionId } from '@piano/core/music/versions'
+import { lessonDone, nextLesson, recommendedVersion, totals } from '@piano/core/practice/progress'
+import { PIECE_ORDER, parseVersionId, versionsOf } from '@piano/core/music/versions'
 import { t, localized } from '@piano/core/i18n'
 import { Logo } from '@piano/ui/shared/icons'
 import { AboutDialog } from '@piano/ui/shared/AboutDialog'
@@ -68,6 +68,10 @@ export function HomeScreen({ onOpen }: { onOpen: (l: Lesson) => void }) {
               <StepsIcon />
               {t.home.dock.method}
             </a>
+            <a href="#launch">
+              <AppIcon />
+              {t.home.dock.app}
+            </a>
             <a href="#faq">
               <HelpIcon />
               {t.home.dock.faq}
@@ -101,6 +105,11 @@ export function HomeScreen({ onOpen }: { onOpen: (l: Lesson) => void }) {
             <p className="pb-mono pb-stats">
               {started ? t.home.stats(learned, total, clean) : t.home.statsNew(LESSONS.length)}
             </p>
+            <a className="pb-launch-pill" href="#launch">
+              <AppIcon />
+              <span>{t.launch.heroPill}</span>
+              <span aria-hidden="true">→</span>
+            </a>
           </section>
         </div>
       </div>
@@ -133,6 +142,8 @@ export function HomeScreen({ onOpen }: { onOpen: (l: Lesson) => void }) {
           </div>
         </section>
 
+        <LaunchSection />
+
         <section id="path" className="pb-section">
           <div className="pb-split">
             <div className="pb-split-aside">
@@ -142,9 +153,19 @@ export function HomeScreen({ onOpen }: { onOpen: (l: Lesson) => void }) {
               <h2 className="pb-h2">{t.home.pathTitle}</h2>
               <p className="pb-body">{t.home.pathLede}</p>
               <ol className="pb-path">
-                {LESSONS.map((l, i) => (
-                  <LessonRow key={l.id} lesson={l} index={i} done={lessonDone(l)} isNext={!!next && parseVersionId(next.id).pieceId === l.id} onOpen={onOpen} />
-                ))}
+                {PIECE_ORDER.map((pieceId, i) => {
+                  const versions = versionsOf(pieceId)
+                  return (
+                    <LessonRow
+                      key={pieceId}
+                      lesson={recommendedVersion(pieceId)}
+                      index={i}
+                      done={lessonDone(versions[versions.length - 1])}
+                      isNext={!!next && parseVersionId(next.id).pieceId === pieceId}
+                      onOpen={onOpen}
+                    />
+                  )
+                })}
               </ol>
               <p className="pb-note">{t.home.pathNote}</p>
             </div>
@@ -169,8 +190,6 @@ export function HomeScreen({ onOpen }: { onOpen: (l: Lesson) => void }) {
             ))}
           </div>
         </section>
-
-        <LaunchSection />
 
         <Faq />
       </main>
@@ -240,6 +259,15 @@ function HelpIcon() {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.6" />
       <circle cx="12" cy="17" r="0.6" fill="currentColor" />
+    </svg>
+  )
+}
+
+function AppIcon() {
+  return (
+    <svg {...dockIcon}>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 18h2" />
     </svg>
   )
 }

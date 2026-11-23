@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import {
   Dialog,
@@ -39,7 +39,7 @@ export function DevicesDialog() {
   const claim = useMutation(api.sync.claimPairCode)
   const remove = useMutation(api.sync.removeDevice)
   const [labs, setLabs] = useState(() => getPref(AGENTS_PREF, false))
-  const agentKeys = useQuery(api.agents.list, dev.registered ? { token: dev.token } : 'skip')
+  const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState<Id<'devices'> | null>(null)
   const taps = useRef<number[]>([])
   const [shown, setShown] = useState<{ code: string; expiresAt: number } | null>(null)
@@ -125,7 +125,17 @@ export function DevicesDialog() {
   const count = devices?.length ?? 1
 
   return (
-    <Dialog onOpenChange={(open) => !open && (setShown(null), setError(null), setConfirming(null))}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) {
+          setShown(null)
+          setError(null)
+          setConfirming(null)
+        }
+      }}
+    >
       <DialogTrigger className="icon-button sync-trigger" aria-label={count > 1 ? t.sync.paired(count) : t.sync.pair}>
         <DevicesIcon />
         {count > 1 && <span className="sync-count">{count}</span>}
@@ -213,7 +223,11 @@ export function DevicesDialog() {
           )}
         </section>
 
-        {agentKeys && (labs || agentKeys.length > 0) && <AgentKeys token={dev.token} keys={agentKeys} />}
+        {open && dev.registered && (
+          <OptionalBoundary>
+            <AgentKeysSection token={dev.token} labs={labs} />
+          </OptionalBoundary>
+        )}
 
         <DialogClose className="icon-button icon-button-ink dialog-close" aria-label={t.sync.close}>
           <CloseIcon />
@@ -221,4 +235,22 @@ export function DevicesDialog() {
       </DialogContent>
     </Dialog>
   )
+}
+
+function AgentKeysSection({ token, labs }: { token: string; labs: boolean }) {
+  const keys = useQuery(api.agents.list, { token })
+  if (!keys || (!labs && keys.length === 0)) return null
+  return <AgentKeys token={token} keys={keys} />
+}
+
+class OptionalBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children
+  }
 }

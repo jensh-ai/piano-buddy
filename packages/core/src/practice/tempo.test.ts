@@ -364,3 +364,61 @@ describe('Tempo: Hilfe gezählt', () => {
     expect(results[0].hinted).toBe(2)
   })
 })
+
+describe('Tempo: Mikrofon-Obertöne, unverified und Takt-Schleife', () => {
+  it('verzeiht beim Mikrofon einen Oberton eines nahen Tons, per MIDI nicht', () => {
+    const bass: Lesson = { ...quarters, notes: [{ midi: n('C3'), start: 0, dur: 4, hand: 'L' }] }
+    for (const source of ['mic', 'midi'] as const) {
+      const s = new TempoSession(bass, 'L', 1, () => {})
+      const verdicts: string[] = []
+      s.onJudge = (j) => verdicts.push(j.verdict)
+      s.start(0, 0)
+      on(s, n('C3'), source === 'mic' ? 4110 : 4000, source)
+      on(s, n('E5'), 4300, source) // 5. Teilton (+28 Halbtöne) über C3
+      expect(s.wrong, source).toBe(source === 'mic' ? 0 : 1)
+      expect(verdicts, source).toContain(source === 'mic' ? 'overtone' : 'wrong')
+    }
+  })
+
+  it('zählt oktavverdeckte Töne beim Mikrofon als unverified, per MIDI nicht', () => {
+    const oct: Lesson = {
+      ...quarters,
+      notes: [
+        { midi: n('C3'), start: 0, dur: 1, hand: 'L' },
+        { midi: n('C4'), start: 0, dur: 1, hand: 'R' },
+      ],
+    }
+    for (const source of ['mic', 'midi'] as const) {
+      const results: TempoResult[] = []
+      const s = new TempoSession(oct, 'LR', 1, (r) => results.push(r))
+      s.start(0, 0)
+      const at = source === 'mic' ? 4110 : 4000
+      on(s, n('C3'), at, source)
+      on(s, n('C4'), at, source)
+      s.tick(8000)
+      expect(results[0].unverified, source).toBe(source === 'mic' ? 1 : 0)
+    }
+  })
+
+  it('loopRange(4, 8) spielt nur Takt 2 und endet danach mit toBar', () => {
+    const twoBars: Lesson = {
+      ...quarters,
+      notes: (['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] as const).map((p, i): ScoreNote => ({ midi: n(p), start: i, dur: 1, hand: 'R' })),
+    }
+    const pitches = twoBars.notes.map((x) => x.midi)
+    const results: TempoResult[] = []
+    const s = new TempoSession(twoBars, 'R', 1, (r) => results.push(r))
+    s.loopRange(4, 8)
+    expect(s.paused).toBe(true)
+    expect(s.beatAt(0)).toBe(4)
+    s.resume(0, 0)
+    for (let i = 4; i < 8; i++) {
+      on(s, pitches[i], 4000 + (i - 4) * 1000)
+      off(s, pitches[i], 4000 + (i - 4) * 1000 + 900)
+    }
+    s.tick(9500)
+    expect(results).toHaveLength(1)
+    expect(results[0].from).toEqual({ beat: 4, bar: 2, toBar: 2 })
+    expect(results[0]).toMatchObject({ onTime: 4, missed: 0 })
+  })
+})

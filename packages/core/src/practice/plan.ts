@@ -35,6 +35,24 @@ export interface StageState {
   status: StageStatus
   /** letzter Tag mit einem Versuch */
   lastDay: string | null
+  /** höchstes bisher sauber gespieltes Tempo (0 = Warten) */
+  maxTempo: number
+  /** höchste bisher sauber geschaffte Hilfsreduktion (0 = sofort, 1 = nach Zögern, 2 = aus) */
+  maxHelp: number
+}
+
+const tempoRank = (a: Pick<Attempt, 'tempo'>) => a.tempo ?? 0
+const helpRank = (a: Pick<Attempt, 'keyHelp'>) => (a.keyHelp === 'off' ? 2 : a.keyHelp === 'delayed' ? 1 : 0)
+
+/**
+ * Entscheidung am fälligen Wiederholungstag: Wer sich an ein höheres Tempo oder weniger
+ * Klaviatur-Hilfe wagt und patzt, wird dafür nicht zurückgestuft; ein sauberer Lauf zählt
+ * trotzdem als gefestigt.
+ */
+function dueDecision(today: Attempt[], maxTempo: number, maxHelp: number): boolean | null {
+  const nonStretch = today.find((a) => tempoRank(a) <= maxTempo && helpRank(a) <= maxHelp)
+  if (nonStretch) return nonStretch.clean
+  return today.some((a) => a.clean) ? true : null
 }
 
 /** Kalendertag in der Zeitzone des Geräts */
@@ -57,24 +75,29 @@ function stateOf(lessonId: string, stage: Stage, attempts: Attempt[]): StageStat
   let level = -1
   let due: string | null = null
   let lastDay: string | null = null
+  let maxTempo = 0
+  let maxHelp = 0
   let i = 0
   while (i < attempts.length) {
     const day = dayKey(attempts[i].at)
     const today: Attempt[] = []
     while (i < attempts.length && dayKey(attempts[i].at) === day) today.push(attempts[i++])
-    // Fälliger Tag (oder später): Der erste Versuch des Tages entscheidet
+    // Fälliger Tag (oder später): erster Versuch auf bisherigem Stand entscheidet; Wagnis straft nicht ab
     if (level >= 0 && due && day >= due) {
-      if (today[0].clean) {
+      const verdict = dueDecision(today, maxTempo, maxHelp)
+      if (verdict === true) {
         level = Math.min(level + 1, INTERVALS.length - 1)
         due = addDays(day, INTERVALS[level])
-      } else {
-        level = 0
-        due = addDays(day, INTERVALS[0])
+      } else if (verdict === false) {
+        level = Math.max(0, level - 1)
+        due = addDays(day, INTERVALS[level])
       }
     }
     for (const a of today) {
       if (!a.clean) continue
       clean++
+      maxTempo = Math.max(maxTempo, tempoRank(a))
+      maxHelp = Math.max(maxHelp, helpRank(a))
       if (level < 0 && clean >= CLEAN_GOAL) {
         level = 0
         due = addDays(day, INTERVALS[0])
@@ -83,7 +106,7 @@ function stateOf(lessonId: string, stage: Stage, attempts: Attempt[]): StageStat
     lastDay = day
   }
   const status: StageStatus = level >= 1 ? 'firm' : level === 0 ? 'learned' : attempts.length ? 'learning' : 'new'
-  return { lessonId, stage, clean, level, due, status, lastDay }
+  return { lessonId, stage, clean, level, due, status, lastDay, maxTempo, maxHelp }
 }
 
 /** Zustand aller Stufen aller Stücke */
@@ -157,7 +180,8 @@ export function dailyPlan(attempts: Attempt[], today: string, lessons: Lesson[] 
     .slice(0, MAX_REVIEWS)
     .map((s): PlanItem => {
       const t = todayOf(key(s.lessonId, s.stage))
-      return { lessonId: s.lessonId, stage: s.stage, kind: 'review', done: t.length > 0, passed: t[0]?.clean }
+      const res = dueDecision(t, s.maxTempo, s.maxHelp)
+      return { lessonId: s.lessonId, stage: s.stage, kind: 'review', done: res !== null, ...(res !== null ? { passed: res } : {}) }
     })
 
   const focusKeys = new Set(focusLessons.flatMap((l) => stagesFor(l).map((s) => key(l.id, s))))

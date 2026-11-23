@@ -25,9 +25,11 @@ export function ResultCard({
   clean,
   onAgain,
   onFromStart,
+  onDrillBar,
   onNext,
   onNextLesson,
   onTempo,
+  micOnly,
   tempo,
   cleanTempos,
   note,
@@ -40,10 +42,14 @@ export function ResultCard({
   clean: number
   onAgain: () => void
   /** Von vorn (nach einer geübten Stelle; „nochmal“ wiederholt dann die Stelle) */
-  onFromStart: () => void
+  onFromStart?: () => void
+  /** Einen einzelnen Takt in Schleife üben */
+  onDrillBar?: (bar: number) => void
   onNext: (s: Stage) => void
   onNextLesson?: () => void
   onTempo: (t: Tempo) => void
+  /** Nur Mikrofon (ohne MIDI): keine Taste startet automatisch neu */
+  micOnly?: boolean
   /** Tempo dieses Durchgangs und Tempi, die auf dieser Stufe schon sauber gingen */
   tempo: Tempo
   cleanTempos: Set<Tempo>
@@ -54,8 +60,10 @@ export function ResultCard({
   const done = clean >= CLEAN_GOAL
   // Gespult: eine geübte Stelle, ohne Sterne, Bestwert und Plan
   const section = result.from
+  const isLoop = !!section && section.toBar !== undefined
   const stars = starsFor(result.percent, result.clean)
   const tempoRun = isTempo(result) ? result : null
+  const troubleBars = result.missedBars.filter((b) => b >= 1)
   // Sauber: die nächste Tempo-Stufe anbieten, solange sie noch nicht geschafft ist (auch aus dem
   // Warte-Modus heraus); schwach (unter ★) beim Mitspielen: die langsamere
   const up = result.clean ? nextTempo(tempo) : null
@@ -63,7 +71,7 @@ export function ResultCard({
   const slower = tempoRun && !tempoRun.clean && stars === 0 ? slowerTempo(tempo) : null
 
   const primary = section
-    ? { label: t.practice.againFrom(section.bar), run: onAgain }
+    ? { label: isLoop ? t.practice.againBar(section.bar) : t.practice.againFrom(section.bar), run: onAgain }
     : faster
       ? { label: t.tempo.next(tempoLabel(faster)), run: () => onTempo(faster) }
       : done && nextStage
@@ -72,7 +80,7 @@ export function ResultCard({
           ? { label: t.practice.nextLesson, run: onNextLesson }
           : { label: t.practice.again, run: onAgain }
   const secondary = section
-    ? { label: t.practice.restart, run: onFromStart }
+    ? { label: t.practice.restart, run: onFromStart ?? onAgain }
     : primary.run !== onAgain
       ? { label: t.practice.again, run: onAgain }
       : slower
@@ -133,7 +141,13 @@ export function ResultCard({
     <div className="result" role="status">
       <div className="result-top">
         <p className="result-head">
-          {section ? t.practice.sectionHead(section.bar) : result.clean ? t.practice.resultClean : t.tempo.percent(result.percent)}
+          {isLoop
+            ? t.practice.loopHead(section.bar)
+            : section
+              ? t.practice.sectionHead(section.bar)
+              : result.clean
+                ? t.practice.resultClean
+                : t.tempo.percent(result.percent)}
         </p>
         {!section && <Stars n={stars} className="result-stars" />}
         {!section && best && best.percent > result.percent && <span className="result-best">{t.practice.best(best.percent)}</span>}
@@ -146,6 +160,16 @@ export function ResultCard({
           {!section && !note && praise?.kind === 'stars' && <Stars n={praise.stars} earnedOnly />}
         </p>
       )}
+      {!result.clean && troubleBars.length > 0 && onDrillBar && (
+        <div className="result-bars">
+          <span className="result-bars-label">{t.practice.missedBarsLabel(troubleBars.slice(0, 3).join(', '))}</span>
+          {troubleBars.slice(0, 3).map((bar) => (
+            <button key={bar} type="button" className="secondary result-bar-btn" onClick={() => onDrillBar(bar)}>
+              {t.practice.drillBar(bar)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="result-actions">
         <button type="button" className="primary" onClick={primary.run}>
           {primary.label}
@@ -156,9 +180,11 @@ export function ResultCard({
           </button>
         )}
         {/* Warte-Modus mit gelernter Stufe: Der nächste Ton wechselt zur nächsten Stufe, das sagen wir an */}
-        <span className="result-hint">
-          {!section && !tempoRun && done && nextStage ? t.practice.keepPlayingNext(t.stage[nextStage]) : t.tempo.keepPlaying}
-        </span>
+        {!micOnly && (
+          <span className="result-hint">
+            {!section && !tempoRun && done && nextStage ? t.practice.keepPlayingNext(t.stage[nextStage]) : t.tempo.keepPlaying}
+          </span>
+        )}
       </div>
     </div>
   )

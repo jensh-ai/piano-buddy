@@ -1,6 +1,6 @@
 import { barOf, notesForStage, type Hand, type Lesson, type ScoreNote, type Stage } from '../music/lessons'
 import { CAPS, capsOf, type NoteOff, type NoteOn } from '../input/events'
-import type { Judgement, PassResult, Verdict } from './session'
+import { OVERTONE_STEPS, masked, type Judgement, type PassResult, type Verdict } from './session'
 
 /**
  * Mitspiel-Modus: Das Stück läuft im Tempo durch, nach einem Takt Einzähler. Jeder Ton wird
@@ -186,6 +186,7 @@ export class TempoSession {
   private pausedBeat = 0
   finished = false
   wrong = 0
+  unverified = 0
   private wrongBars: number[] = []
   feedback: TempoFeedback[] = []
   private sourceHits: Record<string, number> = {}
@@ -195,6 +196,8 @@ export class TempoSession {
   private holdGraded = true
   /** Gespult: Der Durchgang beginnt an diesem Schlag (0: von vorn). Töne davor zählen nicht */
   from = 0
+  /** Begrenzte Schleife (z. B. ein Takt): Töne ab diesem Schlag zählen nicht mehr */
+  to: number | null = null
   /** Wird für jeden Anschlag genau einmal mit seinem Urteil aufgerufen */
   onJudge?: (j: Judgement) => void
   /** Töne (Index in notes), deren Taste als Hilfe leuchtete, solange sie noch offen waren */
@@ -294,9 +297,9 @@ export class TempoSession {
     if (this.passStart < 0) this.passStart = this.timeOf(this.from)
   }
 
-  /** Beginnt der Durchgang mittendrin (gespult)? Dann liegt mindestens ein Ton vor dem Start */
+  /** Beginnt der Durchgang mittendrin (gespult) oder endet früher (Schleife)? */
   get partial() {
-    return this.notes.some((n) => n.start < this.from - 1e-6)
+    return this.notes.some((n) => n.start < this.from - 1e-6 || (this.to !== null && n.start >= this.to - 1e-6))
   }
 
   /** Beginn des ersten Tons ab der gespulten Stelle: Sein Takt ist „Ab Takt N“ */
@@ -304,9 +307,9 @@ export class TempoSession {
     return this.counted[0]?.start ?? this.from
   }
 
-  /** Töne, die in diesem Durchgang zählen (ab der gespulten Stelle) */
+  /** Töne, die in diesem Durchgang zählen (ab der gespulten Stelle, ggf. bis zum Schleifenende) */
   private get counted() {
-    return this.notes.filter((n) => n.start >= this.from - 1e-6)
+    return this.notes.filter((n) => n.start >= this.from - 1e-6 && (this.to === null || n.start < this.to - 1e-6))
   }
 
   /**
@@ -317,7 +320,10 @@ export class TempoSession {
   seek(beat: number) {
     for (const n of this.notes) Object.assign(n, { state: 'pending', deltaMs: 0, onMs: null, offMs: null, hold: null, source: null })
     this.from = Math.max(0, Math.ceil(beat - 1e-6))
+    this.to = null
+    this.lastBeat = Math.max(0, ...this.notes.map((n) => n.start + n.dur))
     this.wrong = 0
+    this.unverified = 0
     this.wrongBars = []
     this.hintedNotes = new Set()
     this.feedback = []
@@ -330,6 +336,13 @@ export class TempoSession {
     if (this.t0 === null) this.t0 = 0
     this.paused = true
     this.passStart = -1
+  }
+
+  /** Takt-Schleife: übt genau `[fromBeat, toBeat)` mit Einzähler */
+  loopRange(fromBeat: number, toBeat: number) {
+    this.seek(fromBeat)
+    this.to = Math.max(this.from + 1, toBeat)
+    this.lastBeat = Math.max(this.from, ...this.counted.map((n) => n.start + n.dur))
   }
 
   /** Ankunftszeit auf den Anschlag zurückrechnen (Mikrofon: Erkennungsdauer) */
@@ -370,6 +383,18 @@ export class TempoSession {
       }
     }
     if (!best) {
+      if (capsOf(e.source).overtones) {
+        const curBeat = this.beatAt(t)
+        const overtone = this.notes.some(
+          (n) =>
+            OVERTONE_STEPS.includes(e.midi - n.midi) &&
+            ((n.start <= curBeat + 1 && n.start + n.dur >= curBeat - 1) || (n.onMs !== null && t - n.onMs < 1500)),
+        )
+        if (overtone) {
+          this.judge(e, 'overtone')
+          return
+        }
+      }
       this.wrong++
       this.wrongBars.push(Math.max(1, barOf(this.lesson, Math.max(0, this.beatAt(t)))))
       this.feedback.push({ midi: e.midi, kind: 'wrong', tMs: e.tMs })
@@ -382,6 +407,10 @@ export class TempoSession {
     best.source = e.source
     // Ohne Loslassen (Mikrofon) wird die Haltedauer in diesem Durchgang nicht bewertet
     if (!capsOf(e.source).noteOff) this.holdGraded = false
+    if (capsOf(e.source).overtones) {
+      const simultaneous = new Set(this.counted.filter((n) => Math.abs(n.start - best!.start) < 1e-6).map((n) => n.midi))
+      if (masked(simultaneous, best.midi)) this.unverified++
+    }
     this.sourceHits[e.source] = (this.sourceHits[e.source] ?? 0) + 1
     this.judge(e, best.state === 'onTime' ? 'hit' : bestD < 0 ? 'early' : 'late', this.notes.indexOf(best), best.deltaMs)
     this.feedback.push({
@@ -425,11 +454,13 @@ export class TempoSession {
     this.finished = true
     for (const n of this.notes) if (n.onMs !== null && n.offMs === null) n.offMs = nowMs
     const s = scoreTempoPass(this.counted, this.wrong, this.holdGraded, this.lesson, this.wrongBars)
+    const toBar =
+      this.to !== null && this.counted.length ? barOf(this.lesson, this.counted[this.counted.length - 1].start) : undefined
     this.onPass({
       clean: s.clean,
       wrong: this.wrong,
       durationMs: nowMs - this.passStart,
-      unverified: 0,
+      unverified: this.unverified,
       short: s.short,
       source: Object.entries(this.sourceHits).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'touch',
       percent: s.percent,
@@ -442,7 +473,7 @@ export class TempoSession {
       holdGraded: this.holdGraded,
       drift: s.drift,
       hinted: this.hintedNotes.size,
-      ...(this.partial ? { from: { beat: this.from, bar: barOf(this.lesson, this.fromNote) } } : {}),
+      ...(this.partial ? { from: { beat: this.from, bar: barOf(this.lesson, this.fromNote), ...(toBar !== undefined ? { toBar } : {}) } } : {}),
       timing: this.notes.map((n) => (n.state === 'onTime' || n.state === 'near' ? n.deltaMs : null)),
       held: this.notes.map((n) =>
         n.hold && n.onMs !== null && n.offMs !== null ? Math.round((100 * (n.offMs - n.onMs)) / (n.dur * this.beat)) : null,

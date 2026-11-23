@@ -56,6 +56,7 @@ const KNOWN = new Set([
   'jingle · LR',
   'pop-begleitung · LR',
   'elise · LR',
+  'clair · LR',
 ])
 
 /** Klangprofil wie nach dem Lernmodus „Alle Töne“ am Handy (einmal berechnet) */

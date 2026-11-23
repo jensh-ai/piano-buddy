@@ -57,6 +57,9 @@ export function SiteFooter() {
               <a href="#songs">{t.home.dock.songs}</a>
             </li>
             <li>
+              <a href="#launch">{t.launch.title}</a>
+            </li>
+            <li>
               <a href="#faq">{f.faqTitle}</a>
             </li>
             <li>

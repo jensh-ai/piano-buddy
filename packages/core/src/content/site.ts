@@ -58,8 +58,8 @@ export const FAQ: FaqItem[] = [
     id: 'sheet-music',
     q: { en: 'Do I need to read sheet music?', de: 'Muss ich Noten lesen können?' },
     a: {
-      en: 'No. You see falling notes on a piano roll, each with its note name and the finger to use. Both can be switched off once you know the piece. If you can read music, switch to sheet music in the View menu: the same piece on a grand staff, the music still waits for you, and the keyboard below can be hidden.',
-      de: 'Nein. Du siehst fallende Noten auf einer Pianorolle, jede mit Notennamen und dem Finger, der sie spielt. Beides lässt sich ausschalten, sobald du das Stück kennst. Wer Noten liest, schaltet im Menü Ansicht auf Noten um: dasselbe Stück im Klaviersystem, die Musik wartet weiter auf dich, und die Klaviatur darunter lässt sich ausblenden.',
+      en: 'No. You see falling notes on a piano roll, each with its note name and the finger to use. Both can be switched off once you know the piece. If you can read music, switch to sheet music (or both together) under Settings (“…”): the same piece on a grand staff, the music still waits for you, and keyboard help can be delayed or switched off so you read on your own.',
+      de: 'Nein. Du siehst fallende Noten auf einer Pianorolle, jede mit Notennamen und dem Finger, der sie spielt. Beides lässt sich ausschalten, sobald du das Stück kennst. Wer Noten liest, schaltet in den Einstellungen („…“) auf Noten oder Beides um: dasselbe Stück im Klaviersystem, die Musik wartet weiter auf dich, und die Klaviatur-Hilfe lässt sich verzögern oder abschalten, damit du selbst liest.',
     },
   },
   {
@@ -90,8 +90,8 @@ export const FAQ: FaqItem[] = [
     id: 'own-songs',
     q: { en: 'Can I practice my own songs?', de: 'Kann ich eigene Songs üben?' },
     a: {
-      en: 'Not yet. Importing your own MIDI files, splitting them into hands and editing notes is next on the roadmap. Imported pieces will stay on your device.',
-      de: 'Noch nicht. Eigene MIDI-Dateien importieren, auf die Hände aufteilen und Noten bearbeiten kommt als Nächstes. Importierte Stücke bleiben auf deinem Gerät.',
+      en: 'Yes. Open or drop any MIDI file in the app: it splits tracks into left and right hand (adjustable at any time), builds an easy version and section-by-section learning path, and keeps the files private on your device.',
+      de: 'Ja. Öffne oder zieh einfach eine MIDI-Datei in die App: Sie teilt die Spuren auf linke und rechte Hand auf (jederzeit anpassbar), baut daraus eine leichte Fassung und einen Lernpfad Teil für Teil, und behält deine Dateien privat auf dem Gerät.',
     },
   },
   {
@@ -114,8 +114,8 @@ export const FAQ: FaqItem[] = [
     id: 'data',
     q: { en: 'What happens to my data?', de: 'Was passiert mit meinen Daten?' },
     a: {
-      en: 'Your practice log is saved in your browser first. To show the same progress on all your devices it is synced without an account: each device has its own secret key, and further devices join with an 8-character pairing code. Stored are only passes (piece, stage, clean or not, wrong notes, duration). No name, no email, no audio. The microphone is analysed on the device and never recorded.',
-      de: 'Dein Übungsprotokoll liegt zuerst in deinem Browser. Damit alle deine Geräte denselben Stand zeigen, wird es ohne Konto abgeglichen: Jedes Gerät hat einen eigenen geheimen Schlüssel, weitere Geräte kommen mit einem 8-stelligen Kopplungscode dazu. Gespeichert werden nur Durchgänge (Stück, Stufe, sauber oder nicht, falsche Töne, Dauer). Kein Name, keine E-Mail, kein Audio. Das Mikrofon wird auf dem Gerät ausgewertet und nie aufgezeichnet.',
+      en: 'Your practice log is saved in your browser first. To show the same progress on all your devices it is synced without an account: each device has its own secret key, and further devices join with an 8-character pairing code. Stored are only passes (piece, stage, clean or not, wrong notes, duration). No name, no email, and microphone audio is analysed locally on your device—audio is only recorded or sent if you explicitly turn on diagnostic uploads or send a calibration measurement.',
+      de: 'Dein Übungsprotokoll liegt zuerst in deinem Browser. Damit alle deine Geräte denselben Stand zeigen, wird es ohne Konto abgeglichen: Jedes Gerät hat einen eigenen geheimen Schlüssel, weitere Geräte kommen mit einem 8-stelligen Kopplungscode dazu. Gespeichert werden nur Durchgänge (Stück, Stufe, sauber oder nicht, falsche Töne, Dauer). Kein Name, keine E-Mail, und das Mikrofon wird lokal auf dem Gerät ausgewertet – Audio wird nur aufgezeichnet oder gesendet, wenn du ausdrücklich eine Kalibrierungs-Messung schickst oder Diagnose-Uploads einschaltest.',
     },
   },
   {

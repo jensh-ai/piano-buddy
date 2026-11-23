@@ -274,6 +274,9 @@ export default function TryPiano({ onOpen }: { onOpen: (l: Lesson) => void }) {
             <button type="button" className="pb-btn pb-btn-ghost" onClick={restart}>
               {t.practice.again}
             </button>
+            <a className="pb-btn pb-btn-ghost" href="#launch">
+              {t.launch.tryLink}
+            </a>
           </>
         ) : (
           <>
