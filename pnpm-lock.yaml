@@ -22,11 +22,11 @@ catalogs:
       specifier: ^19.3.0
       version: 19.3.0
     '@ui-sdk/core':
-      specifier: 0.1.0-beta.16
-      version: 0.1.0-beta.16
+      specifier: 0.1.0-beta.17
+      version: 0.1.0-beta.17
     '@ui-sdk/react':
-      specifier: 0.1.0-beta.16
-      version: 0.1.0-beta.16
+      specifier: 0.1.0-beta.17
+      version: 0.1.0-beta.17
     '@vitejs/plugin-react':
       specifier: ^6.3.0
       version: 6.3.0
@@ -98,10 +98,10 @@ importers:
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@ui-sdk/core':
         specifier: 'catalog:'
-        version: 0.1.0-beta.16
+        version: 0.1.0-beta.17
       '@ui-sdk/react':
         specifier: 'catalog:'
-        version: 0.1.0-beta.16(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.16)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.1.0-beta.17(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       convex:
         specifier: ^1.51.0
         version: 1.51.0(react@19.3.1)
@@ -174,10 +174,10 @@ importers:
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@ui-sdk/core':
         specifier: 'catalog:'
-        version: 0.1.0-beta.16
+        version: 0.1.0-beta.17
       '@ui-sdk/react':
         specifier: 'catalog:'
-        version: 0.1.0-beta.16(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.16)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.1.0-beta.17(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       convex:
         specifier: ^1.51.0
         version: 1.51.0(react@19.3.1)
@@ -251,10 +251,10 @@ importers:
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@ui-sdk/core':
         specifier: 'catalog:'
-        version: 0.1.0-beta.16
+        version: 0.1.0-beta.17
       '@ui-sdk/react':
         specifier: 'catalog:'
-        version: 0.1.0-beta.16(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.16)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.1.0-beta.17(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       geist:
         specifier: ^1.9.2
         version: 1.9.2(next@16.4.6(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -2724,14 +2724,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@ui-sdk/core@0.1.0-beta.16':
-    resolution: {integrity: sha512-I2GMqOviLS/lYfIj2lTqKLbae0V9uSnysK+bSdbhuw2De8zNvrLZiDTc0qzsPNiZvB/bMmUZJS5UDA5Q2Pq4Ng==}
+  '@ui-sdk/core@0.1.0-beta.17':
+    resolution: {integrity: sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg==}
 
-  '@ui-sdk/react@0.1.0-beta.16':
-    resolution: {integrity: sha512-pCM1Vb5Dycj05E63kY1CeX/jab9OlfDCGwhs29QtVenX0YrYzSRgkLYaHWscbew2gxVCBwcr8KBkh5BgH9eV+Q==}
+  '@ui-sdk/react@0.1.0-beta.17':
+    resolution: {integrity: sha512-oAJu+/e8woA5gboO28nm3aiO2qZbjccGc8hukCijSz3biX71AYBw8mo14HkMAZUuPlbSnzVAuNYQMaW0z8vsrw==}
     peerDependencies:
       '@types/react': '>=19.2.10'
-      '@ui-sdk/core': ^0.1.0-beta.16
+      '@ui-sdk/core': ^0.1.0-beta.17
       react: '>=19'
       react-dom: '>=19'
     peerDependenciesMeta:
@@ -6839,11 +6839,11 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@ui-sdk/core@0.1.0-beta.16': {}
+  '@ui-sdk/core@0.1.0-beta.17': {}
 
-  '@ui-sdk/react@0.1.0-beta.16(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.16)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ui-sdk/react@0.1.0-beta.17(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ui-sdk/core': 0.1.0-beta.16
+      '@ui-sdk/core': 0.1.0-beta.17
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:

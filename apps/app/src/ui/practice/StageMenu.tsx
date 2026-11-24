@@ -89,10 +89,12 @@ export function StageMenu({
       {versions && (
         <div className="version-pick">
           {/* Alle drei Plätze bleiben stehen; was es für dieses Stück nicht gibt, ist ausgegraut */}
+          {/* Unkontrolliert mit key: onValueChange schließt das Sheet und navigiert weg, daher sieht diese Instanz nie einen neuen value-Prop (UI SDK beta.17 prüft bei agent.act/setValue, ob der Wert ankam) */}
           <SegmentedControl
+            key={versions.current}
             className="view-switch version-switch"
             aria-label={t.versions.label}
-            value={versions.current}
+            defaultValue={versions.current}
             onValueChange={(v) => v && v !== versions.current && (setOpen(false), versions.onChange(v as Level))}
           >
             <SegmentedControlIndicator className="view-switch-indicator" />
