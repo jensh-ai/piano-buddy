@@ -122,10 +122,11 @@ export const en: Messages = {
     streakStart: 'One clean pass starts your streak',
     complete: 'Done for today. The next review comes tomorrow.',
     passed: 'consolidated',
-    retry: 'again tomorrow',
+    retry: (days: number) => (days === 1 ? 'again tomorrow' : `again in ${days} days`),
     learnedToday: (stage: string) => `${stage} is learned for today. One clean first try tomorrow and it is consolidated.`,
     firmNow: (days: number) => `Consolidated. Back in ${days} ${days === 1 ? 'day' : 'days'}.`,
-    notYet: 'Not consolidated yet: the first try today had mistakes. Again tomorrow.',
+    notYet: (days: number) =>
+      `Not consolidated yet: the first try today had mistakes. ${days === 1 ? 'Again tomorrow' : `Back in ${days} days`}.`,
   },
 
   practice: {

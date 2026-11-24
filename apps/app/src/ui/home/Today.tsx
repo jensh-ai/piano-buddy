@@ -1,6 +1,7 @@
 import type { Stage } from '@piano/core/music/lessons'
 import { lessonById } from '@piano/core/music/pieceStore'
-import { today } from '@piano/core/practice/progress'
+import { INTERVALS, stateFor } from '@piano/core/practice/plan'
+import { currentStates, today } from '@piano/core/practice/progress'
 import { localized, t } from '@piano/core/i18n'
 
 /**
@@ -9,6 +10,7 @@ import { localized, t } from '@piano/core/i18n'
  */
 export function Today({ onOpen }: { onOpen: (lessonId: string, stage: Stage) => void }) {
   const { plan, streak } = today()
+  const states = currentStates()
   const streakText = streak.days
     ? `${t.plan.streak(streak.days)}${streak.today ? '' : ` · ${t.plan.streakOpen}`}`
     : t.plan.streakStart
@@ -24,7 +26,13 @@ export function Today({ onOpen }: { onOpen: (lessonId: string, stage: Stage) => 
         {plan.items.map((it) => {
           const lesson = lessonById(it.lessonId)
           if (!lesson) return null
-          const state = it.done ? (it.kind === 'review' ? (it.passed ? t.plan.passed : t.plan.retry) : '✓') : ''
+          const state = it.done
+            ? it.kind === 'review'
+              ? it.passed
+                ? t.plan.passed
+                : t.plan.retry(INTERVALS[stateFor(states, it.lessonId, it.stage)?.level ?? 0])
+              : '✓'
+            : ''
           return (
             <li key={`${it.track ?? ''}${it.kind}:${it.lessonId}:${it.stage}`}>
               <button

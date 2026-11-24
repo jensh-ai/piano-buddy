@@ -372,6 +372,13 @@ describe('Interaktions-Karte', () => {
     }
     assert.equal((await until(() => session()?.phase === 'result' && session(), 4000))?.phase, 'result')
     assert.equal(attempts(), 1, 'Takt-Schleife darf keinen neuen Gesamtversuch loggen')
+    // Ein Mikrofon-Ton nach Ende der Schleife startet sie nicht selbst neu, eine Taste schon
+    await sleep(1300)
+    play(55, 'mic')
+    await sleep(300)
+    assert.equal(session()?.phase, 'result')
+    play(55)
+    assert.ok(await until(() => session()?.fromBar === '2' && session()?.phase === 'playing'), 'Taste startet Takt-Schleife nicht neu')
   })
 })
 

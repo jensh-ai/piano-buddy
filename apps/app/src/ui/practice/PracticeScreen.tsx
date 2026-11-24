@@ -310,8 +310,9 @@ export function PracticeScreen({
       if (before && after) {
         const wasDue = before.level >= 0 && before.due !== null && before.due <= dayKey(Date.now())
         if (before.level < 0 && after.level === 0) note = t.plan.learnedToday(t.stage[stage])
-        else if (before.level >= 0 && after.level > before.level) note = t.plan.firmNow(INTERVALS[after.level])
-        else if (wasDue && after.level === 0 && after.due !== before.due) note = t.plan.notYet
+        else if (wasDue && after.due !== before.due) {
+          note = r.clean ? t.plan.firmNow(INTERVALS[after.level]) : t.plan.notYet(INTERVALS[after.level])
+        }
       }
       setProgressNote(note)
       finishedAtRef.current = performance.now()
@@ -506,6 +507,9 @@ export function PracticeScreen({
       const s = sessionRef.current
       if (!s) return
       if (s.finished) {
+        // Das Mikrofon startet nach dem Ergebnis nicht selbst neu und wechselt keine Stufe:
+        // Es hört auch Sprechen und Nachklang. Weiter per MIDI, Bildschirm oder Knopf auf der Karte.
+        if (!capsOf(e.source).deliberate) return debugRing.control(strike, 'mic')
         if (performance.now() - finishedAtRef.current < 1200) return debugRing.control(strike, 'echo')
         const st = stageRef.current
         const next = stages[stages.indexOf(st) + 1]
@@ -514,9 +518,6 @@ export function PracticeScreen({
           s.again()
           setResult(null)
         } else if (next && store.cleanCount(lesson.id, st) >= CLEAN_GOAL) {
-          // Das Mikrofon wechselt keine Stufe: Es hört auch Sprechen und Nachklang. Weiter dann
-          // mit einer Taste per MIDI oder Bildschirm oder dem Knopf auf der Karte
-          if (!capsOf(e.source).deliberate) return debugRing.control(strike, 'mic')
           // Angesagt auf der Ergebniskarte; der Ton zählt in der neuen Stufe
           debugRing.mark('setting', `stage ${next}`)
           carryRef.current = e
