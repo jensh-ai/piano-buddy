@@ -23,6 +23,7 @@ import { BenchPanel } from './BenchPanel'
 const SheetView = lazy(() => import('./SheetView'))
 import { PracticeToolbar } from './PracticeToolbar'
 import { useMidiInput } from './useMidiInput'
+import { useBlePiano } from './useBlePiano'
 import { ViewMenu } from './ViewMenu'
 import { AppBar } from '../shared/AppBar'
 import { getPref, setPref } from './prefs'
@@ -155,6 +156,12 @@ export function PracticeScreen({
   const { midi, toggle: toggleMidi, liveRef: midiLiveRef } = useMidiInput((n) => {
     if (micRef.current?.status === 'listening') benchRef.current.truth(n.midi, n.tMs)
     input({ midi: n.midi, tMs: n.tMs, source: 'midi' })
+  })
+
+  // Klavier per Bluetooth direkt: Anschläge zählen wie MIDI, Vorspielen klingt am Klavier
+  const { ble, toggleBle } = useBlePiano((m, _v, tMs) => {
+    if (micRef.current?.status === 'listening') benchRef.current.truth(m, tMs)
+    input({ midi: m, tMs, source: 'midi' })
   })
 
   // Mikrofon
@@ -391,7 +398,7 @@ export function PracticeScreen({
             paper={paper}
           />
         )}
-        {!played && !result && micStatus === 'off' && midi.state === 'off' && (
+        {!played && !result && micStatus === 'off' && midi.state === 'off' && ble.state === 'off' && (
           <p className="lane-hint">{t.practice.noInputHint}</p>
         )}
         {comparing && bench && (
@@ -421,6 +428,8 @@ export function PracticeScreen({
         onToggleMic={toggleMic}
         midi={midi}
         onToggleMidi={toggleMidi}
+        ble={ble}
+        onToggleBle={toggleBle}
         demo={demo}
         onToggleDemo={toggleDemo}
         canRestart={!!s && (s.index > 0 || !!result)}

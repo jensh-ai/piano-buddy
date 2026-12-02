@@ -4,6 +4,7 @@ import { canPairBluetooth, showBluetoothPairing } from '../../input/midi'
 import { t } from '../../i18n'
 import { MicMeter } from './MicMeter'
 import type { MidiState } from './useMidiInput'
+import type { BleState } from '../../output/bleMidi'
 
 /** Untere Leiste der Übe-Seite: eine Zeile, seitlich wischbar, Reihenfolge immer gleich */
 export function PracticeToolbar(p: {
@@ -12,6 +13,8 @@ export function PracticeToolbar(p: {
   onToggleMic: () => void
   midi: MidiState
   onToggleMidi: () => void
+  ble: BleState
+  onToggleBle: () => void
   demo: boolean
   onToggleDemo: () => void
   canRestart: boolean
@@ -35,6 +38,15 @@ export function PracticeToolbar(p: {
       <button className={`midi ${p.midi.state}`} onClick={p.onToggleMidi} aria-pressed={p.midi.state !== 'off'}>
         <span className={`midi-dot ${p.midi.devices.length ? 'live' : ''}`} aria-hidden />
         {midiLabel}
+      </button>
+      <button
+        className={`midi ${p.ble.state}`}
+        onClick={p.onToggleBle}
+        aria-pressed={p.ble.state !== 'off'}
+        title={t.practice.piano.hint}
+      >
+        <span className={`midi-dot ${p.ble.state === 'on' ? 'live' : ''}`} aria-hidden />
+        {p.ble.state === 'off' ? t.practice.piano.off : p.ble.state === 'connecting' ? t.practice.piano.connecting : p.ble.name}
       </button>
       {listening && p.onCalibrate && (
         <button className="ghost" onClick={p.onCalibrate}>

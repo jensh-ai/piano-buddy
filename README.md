@@ -64,6 +64,14 @@ pnpm test               # detector, practice rules, sync access rules
 Without `VITE_CONVEX_URL` the app runs local-only. Deploy: `pnpm run deploy` (Convex + Wrangler).
 iOS: `npx cap sync ios`, then open `ios/App/App.xcodeproj` in Xcode.
 
+## Piano via Bluetooth (BLE-MIDI)
+
+In Chrome or Edge (Android, Windows, macOS, ChromeOS) the practice screen can connect straight to a
+Bluetooth MIDI piano (e.g. Roland RP107) through Web Bluetooth: "Piano via Bluetooth" in the toolbar.
+While connected, "Play it for me" and the on-screen keys sound on the real piano, and notes played on
+the piano come back over the same connection and drive the exercise like MIDI. Do not pair the piano
+in the system's Bluetooth settings; Safari has no Web Bluetooth. Code: `src/output/`.
+
 ## GitHub Pages
 
 This branch (`main-MIT`) is based on commit `c3010d9`, the last version of Piano Buddy by Arne Wiese
