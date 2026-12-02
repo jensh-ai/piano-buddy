@@ -1,5 +1,12 @@
 # Piano Buddy
 
+> **This is a fork.** Piano Buddy was created by **Arne Wiese** ([wiesson.dev](https://wiesson.dev)),
+> original repository: [github.com/wiesson/piano-buddy](https://github.com/wiesson/piano-buddy).
+> This fork is based on commit `c3010d9`, the last version published under the MIT license, and adds
+> hosting on GitHub Pages and a direct Bluetooth MIDI connection to the piano.
+>
+> This fork live: **[jensh-ai.github.io/piano-buddy](https://jensh-ai.github.io/piano-buddy/)**
+
 A practice companion for learning piano basics, one hand at a time: every piece in three
 stages, left hand, right hand, then both. A stage counts as learned after three clean passes,
 because clean repetitions predict progress better than minutes practiced.
