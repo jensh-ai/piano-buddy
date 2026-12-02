@@ -9,7 +9,11 @@ import { seo } from './scripts/seo'
 // einem sicheren Kontext frei. Lokal am Mac reicht http://localhost.
 const lan = process.env.LAN === '1'
 
+// Unterpfad fürs Hosting, z. B. '/piano-buddy/' auf GitHub Pages; Standard ist die Domain-Wurzel
+const base = process.env.BASE_PATH || '/'
+
 export default defineConfig({
+  base,
   plugins: [
     // Dateibasierte Routen in src/routes; erzeugt src/routeTree.gen.ts, Seiten als eigene Chunks
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
@@ -37,9 +41,9 @@ export default defineConfig({
         background_color: '#fbf7ef',
         theme_color: '#fbf7ef',
         icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-          { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' },
         ],
       },
     }),

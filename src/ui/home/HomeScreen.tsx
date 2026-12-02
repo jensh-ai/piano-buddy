@@ -88,7 +88,7 @@ export function HomeScreen({ onOpen, synced }: { onOpen: (l: Lesson) => void; sy
 
       <div className="pb-journey" id="top">
         <div className="pb-stage" aria-hidden="true">
-          <img className="pb-stage-img" src="/illustrations/hero.jpg" alt="" />
+          <img className="pb-stage-img" src={`${import.meta.env.BASE_URL}illustrations/hero.jpg`} alt="" />
         </div>
         <div className="pb-journey-content">
           <section className="pb-intro" aria-labelledby="pb-title">
@@ -168,7 +168,7 @@ export function HomeScreen({ onOpen, synced }: { onOpen: (l: Lesson) => void; sy
                 return (
                   <li key={l.id}>
                     <button type="button" className="pb-song" onClick={() => onOpen(l)}>
-                      <img src={l.illustration} alt="" loading="lazy" />
+                      <img src={`${import.meta.env.BASE_URL}${l.illustration}`} alt="" loading="lazy" />
                       <span className="pb-song-body">
                         <span className="pb-song-title">{localized(l.title)}</span>
                         <span className="pb-mono">{t.home.songMeta(done, stages.length)}</span>

@@ -75,7 +75,7 @@ function staticBody() {
 ${faq}
 <footer>
 <p>Built by <a href="${SITE.author.url}">${SITE.author.name}</a>, <a href="${SITE.studio.url}">${SITE.studio.name}</a>.
-<a href="${SITE.source}">Source on GitHub</a> (MIT). <a href="${SITE.imprint}">Site notice</a> · <a href="${SITE.privacy}">Privacy</a> · <a href="/llms.txt">llms.txt</a></p>
+<a href="${SITE.source}">Source on GitHub</a> (MIT). <a href="${SITE.imprint}">Site notice</a> · <a href="${SITE.privacy}">Privacy</a> · <a href="llms.txt">llms.txt</a></p>
 </footer>
 </div>`
 }

@@ -115,7 +115,7 @@ export function SiteFooter() {
           ))}
         </div>
         <p className="footer-agent">
-          {f.agentPrompt} <a href="/llms.txt">{f.agentLink}</a>
+          {f.agentPrompt} <a href={`${import.meta.env.BASE_URL}llms.txt`}>{f.agentLink}</a>
         </p>
       </div>
     </footer>

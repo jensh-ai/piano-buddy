@@ -131,7 +131,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'entchen',
-    illustration: '/illustrations/ducklings.jpg',
+    illustration: 'illustrations/ducklings.jpg',
     title: { de: 'Alle meine Entchen', en: 'All My Little Ducklings' },
     goal: {
       de: 'Das erste Lied. Rechts die Melodie, links ein Ton pro Takt.',
@@ -147,7 +147,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'haenschen',
-    illustration: '/illustrations/haenschen.jpg',
+    illustration: 'illustrations/haenschen.jpg',
     title: { de: 'Hänschen klein', en: 'Lightly Row' },
     goal: {
       de: 'Rechts bleibt die Hand in der C-Lage, links wechseln C und G. Im Mittelteil wiederholt sich ein Ton viermal.',
@@ -166,7 +166,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'mary',
-    illustration: '/illustrations/mary.jpg',
+    illustration: 'illustrations/mary.jpg',
     title: { de: 'Mary hat ein kleines Lamm', en: 'Mary Had a Little Lamb' },
     goal: {
       de: 'Links neu: Grundton und Quinte im Wechsel, wie eine Begleitung. Rechts reichen drei Finger.',
@@ -183,7 +183,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'ode',
-    illustration: '/illustrations/ode.jpg',
+    illustration: 'illustrations/ode.jpg',
     title: { de: 'Ode an die Freude', en: 'Ode to Joy' },
     goal: {
       de: 'Beethoven, ganz in der C-Lage. Achte auf die punktierten Stellen.',
@@ -198,7 +198,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'jingle',
-    illustration: '/illustrations/jingle.jpg',
+    illustration: 'illustrations/jingle.jpg',
     title: { de: 'Jingle Bells', en: 'Jingle Bells' },
     goal: {
       de: 'Der Refrain, leicht vereinfacht. Viele gleiche Töne hintereinander: Zähl mit, damit keiner verrutscht.',
@@ -233,7 +233,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'vier-akkorde',
-    illustration: '/illustrations/chords.jpg',
+    illustration: 'illustrations/chords.jpg',
     title: { de: 'Vier Akkorde', en: 'Four chords' },
     goal: {
       de: 'a-Moll, F, C, G: die Folge hinter unzähligen Popsongs. Rechts Akkorde, links der Grundton.',
@@ -262,7 +262,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'kanon',
-    illustration: '/illustrations/canon.jpg',
+    illustration: 'illustrations/canon.jpg',
     title: { de: 'Kanon in D', en: 'Canon in D' },
     goal: {
       de: 'Pachelbels Barock-Kanon: links acht Basstöne, die bis heute unter Popsongs liegen, rechts eine Linie, die abwärts wandert.',
@@ -280,7 +280,7 @@ export const LESSONS: Lesson[] = [
   }),
   lesson({
     id: 'elise',
-    illustration: '/illustrations/elise.jpg',
+    illustration: 'illustrations/elise.jpg',
     title: { de: 'Für Elise (Anfang)', en: 'Für Elise (opening)' },
     goal: {
       de: 'Beethoven in a-Moll. Rechts pendelt die Melodie zwischen E und Dis, links ein gebrochener Akkord. Ein Schlag ist hier eine Achtel.',

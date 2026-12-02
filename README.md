@@ -64,6 +64,23 @@ pnpm test               # detector, practice rules, sync access rules
 Without `VITE_CONVEX_URL` the app runs local-only. Deploy: `pnpm run deploy` (Convex + Wrangler).
 iOS: `npx cap sync ios`, then open `ios/App/App.xcodeproj` in Xcode.
 
+## GitHub Pages
+
+This branch (`main-MIT`) is based on commit `c3010d9`, the last version of Piano Buddy by Arne Wiese
+published under the MIT license. It adds hosting on GitHub Pages:
+
+- `.github/workflows/pages.yml` builds on every push to `main-MIT` and deploys to
+  `https://<user>.github.io/<repo>/`.
+- `BASE_PATH` sets Vite's base path (default `/`); the router, illustrations and PWA manifest follow it.
+- `404.html` is a copy of `index.html`, so direct links such as `/play/...` work.
+- Without `VITE_CONVEX_URL` the app runs locally only (progress stays on the device).
+
+Build locally under a sub-path:
+
+```bash
+BASE_PATH=/piano-buddy/ pnpm build
+```
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

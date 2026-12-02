@@ -13,6 +13,8 @@ const convex = url ? new ConvexReactClient(url) : null
 
 const router = createRouter({
   routeTree,
+  // Unterpfad aus Vites base (z. B. GitHub Pages unter /piano-buddy/)
+  basepath: import.meta.env.BASE_URL,
   context: { synced: !!convex },
   // Zurück aus einem Stück landet an derselben Stelle der Startseite
   scrollRestoration: true,
